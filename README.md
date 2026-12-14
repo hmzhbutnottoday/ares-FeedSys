@@ -2,7 +2,7 @@
 
 A browser tool for planning a liquid rocket feed system. Its main page is a component board: you place parts (tanks, regulators, valves, adapters, orifices, reliefs), wire their ports together, and the app flags fitting, material, pressure and seal problems on each connection. A cold-flow mode estimates gas and liquid pressure drops along the wired path. A separate page does a steady pressure budget for a single line.
 
-There are no dependencies. Everything is plain TypeScript and HTML that Node strips and inlines into single-file pages.
+The board is a React app built on [React Flow](https://reactflow.dev) (`@xyflow/react` v12) and bundled by Vite into one self-contained HTML file. The engineering logic (`src/*.ts`) is plain TypeScript with no dependencies, tested with Node's built-in test runner.
 
 ## Layout
 
@@ -11,7 +11,9 @@ There are no dependencies. Everything is plain TypeScript and HTML that Node str
 | `src/physics.ts` | Fluids, pressure drop, orifice and venturi equations (SI units) |
 | `src/compat.ts` | Part and port model, connection compatibility checks, red flags |
 | `src/coldflow.ts` | Cold-flow mode: gas Cv, choked orifice, N2 demand, liquid legs |
-| `web/board.html` | Component board page template |
+| `src/app/` | React board: `App.tsx` (canvas, state, undo, saving), `PartNode.tsx` (node with port handles), `Panel.tsx` (flags, add, part editor, cold flow, file), `ai.ts` (spec lookup from a link) |
+| `index.html`, `vite.config.ts` | Vite entry and config (single-file output in `dist/app/`) |
+| `web/board.html` | Previous plain-JS board, kept until the React board replaces it everywhere |
 | `web/template.html` | Pressure budget page template |
 | `build.mjs` | Inlines the `src/` modules into the templates and writes `dist/` |
 | `seed/` | Seed board for the N2O/ethanol cold-flow build (`make-seed.mjs` writes `my-build.json`) |
@@ -19,15 +21,19 @@ There are no dependencies. Everything is plain TypeScript and HTML that Node str
 
 ## Requirements
 
-Node 22.18 or newer. Those versions run `.ts` files directly by stripping types, so there is no compiler or `npm install`.
+Node 22.18 or newer (the tests run `.ts` files directly by stripping types).
 
-## Build
+## Run and build
 
 ```sh
-npm run build        # or: node build.mjs
+npm install
+npm run dev          # local dev server with hot reload
+npm run build        # dist/app/index.html, one self-contained page
+npm run typecheck
+npm run build:legacy # old plain-JS pages: dist/board/ and dist/budget/
 ```
 
-This writes `dist/board/index.html` and `dist/budget/index.html`. Each is a self-contained page you can open in a browser. `dist/` is not committed.
+`dist/` is not committed. The single-file build runs from any static host, or published as a claude.ai Artifact. On claude.ai the page saves the board to the account and can look up specs with AI; elsewhere it saves in the browser and the AI lookup is off.
 
 ## Test
 
