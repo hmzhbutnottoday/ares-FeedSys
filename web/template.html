@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed system builder</title>
+<meta name="claude:search" content="A pressure-fed rocket propellant feed system calculator. Build oxidizer and fuel lines from tanks, lines, fittings, valves, cavitating venturis and injector orifices, then see the pressure drop budget as a waterfall chart with checks for injector stiffness, line velocity, venturi choking and vapor margin. Also called a feed line pressure budget tool or injector sizing calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#20252a);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4d5660,#9aa4ad);--line:light-dark(#b9c2ca,#353c43);--ox:light-dark(#1f56b3,#6f9dff);--fu:light-dark(#3d3d3d,#c9ced3);--red:#e8251a;--ok:light-dark(#1f7a3a,#58c27d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4vw,46px)}h2{font-size:24px;margin-bottom:12px}h3{font-size:18px}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--ink);color:var(--bg)}
+.top .wrap{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.top .wrap{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.sub{color:color-mix(in srgb,var(--bg) 75%,transparent);margin:8px 0 18px;max-width:60ch}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:grid;gap:4px;font-size:13px;font-weight:500}
+input,select,button,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px}
+.top input,.top select{background:#2a3036;color:#fff;border-color:#4a535c}
+button{cursor:pointer;font-weight:600;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost{background:transparent;color:inherit;border-color:currentColor}
+button.sm{min-height:36px;min-width:36px;padding:4px 8px;font-size:14px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.seg{display:flex;border:1px solid #4a535c;border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent;color:#fff;font-weight:500}
+.seg button[aria-pressed=true]{background:#fff;color:#0b0d0f}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:2px;margin-top:18px}
+.read div{background:#22282e;padding:12px 14px}
+.read b{display:block;font:700 28px/1.1 "Inter Tight",sans-serif;color:#fff}
+.read span{font-size:13px;color:#aeb7bf}
+.read .bad b{color:#ff6a5f}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-content:start}
+.chart{background:#1c2126;border-radius:8px;padding:12px}
+.chart h3{color:#fff;font-size:15px;margin-bottom:6px}
+.chart svg{width:100%;height:260px;display:block}
+.legs{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.leg{background:var(--card);border-radius:10px;padding:18px;border-top:6px solid var(--c)}
+.leg.ox{--c:var(--ox)}.leg.fuel{--c:var(--fu)}
+.leg header{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.leg header h2{flex:1 1 100%;color:var(--c);margin:0}
+.leg header label{flex:1 1 160px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li.comp{border:1px solid var(--line);border-radius:8px;padding:10px}
+.ch{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.ch input{flex:1;font-weight:600;min-height:36px;padding:4px 8px}
+.kind{font-size:13px;color:var(--mute);width:5.5em}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.res{font-size:13px;color:var(--mute);margin-top:6px}
+.res b{color:var(--ink)}
+.warn{color:var(--red);font-size:14px;margin-top:4px}
+.add{display:flex;gap:8px;margin-top:10px}.add select{flex:1}
+.checks{margin-top:16px;display:grid;gap:6px}
+.chk{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.chk i{font-style:normal;font-weight:700;width:3.2em;flex:none}
+.chk.ok i{color:var(--ok)}.chk.bad i{color:var(--red)}.chk.info i{color:var(--mute)}
+.size{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.tool{background:var(--card);border-radius:10px;padding:18px}
+.tool .f{margin:10px 0}
+.out{font:700 22px/1.2 "Inter Tight",sans-serif;margin:8px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace}
+.note{font-size:13px;color:var(--mute)}
+footer.band{padding-top:0}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap">
+  <div>
+   <h1>Feed system builder</h1>
+   <p class="sub">Pressure-fed bipropellant feed lines, tank to chamber. Steady, incompressible, single-phase liquid model.</p>
+   <div class="ctl">
+    <label>Units<div class="seg" id="units"><button data-u="SI">SI</button><button data-u="US">US</button></div></label>
+    <label>Solve for<div class="seg" id="mode"><button data-m="size">Supply pressure</button><button data-m="rate">Flow rate</button></div></label>
+   </div>
+   <div class="ctl" style="margin-top:10px">
+    <label id="lpc">Chamber pressure<input id="pc" type="number" step="any" inputmode="decimal"></label>
+    <label id="lmd">Total mass flow<input id="mdot" type="number" step="any" inputmode="decimal"></label>
+    <label id="lof">O/F ratio<input id="of" type="number" step="any" inputmode="decimal"></label>
+   </div>
+   <div class="read" id="read"></div>
+   <div class="row" style="margin-top:14px">
+    <button class="ghost sm" id="undo" type="button">Undo</button>
+    <select id="preset" aria-label="Load a preset"><option value="">Load a preset…</option></select>
+   </div>
+  </div>
+  <div class="charts">
+   <div class="chart"><h3 id="tox">Oxidizer pressure budget</h3><svg id="cox" role="img" aria-label="Oxidizer pressure waterfall"></svg></div>
+   <div class="chart"><h3 id="tfu">Fuel pressure budget</h3><svg id="cfuel" role="img" aria-label="Fuel pressure waterfall"></svg></div>
+  </div>
+ </div>
+</section>
+
+<section class="band"><div class="wrap">
+ <div class="legs" id="legs"></div>
+ <p class="note" style="margin-top:12px">Components run from the tank (top) to the chamber (bottom). The sample design loaded at first is made-up numbers for illustration.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Sizing</h2>
+ <div class="size" id="size"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <div class="tool">
+  <h2>Save and load</h2>
+  <p class="note">Your design is kept in this browser automatically. To keep it elsewhere, copy the JSON and paste it back later, or load a .json file.</p>
+  <div class="row" style="margin:10px 0">
+   <button type="button" id="copy">Copy design JSON</button>
+   <button type="button" class="ghost" id="load">Load pasted JSON</button>
+   <input type="file" id="file" accept=".json,application/json" aria-label="Load a JSON file">
+   <span id="msg" class="note" role="status"></span>
+  </div>
+  <textarea id="json" aria-label="Design JSON" spellcheck="false"></textarea>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap note">
+ Model: Darcy-Weisbach with Colebrook friction, fitting K-factors, valve Cv (Q = Cv√(ΔP/SG) in gpm and psi), single-phase orifice ṁ = Cd·A·√(2ρΔP), cavitating venturi ṁ = Cd·A·√(2ρ(P<sub>up</sub> − P<sub>v</sub>)). Fluid properties are fixed values near storage conditions. Self-pressurizing N2O needs a two-phase injector model (HEM or Dyer), which is planned; until then N2O flows here are optimistic.
+</div></footer>
+
+<script>
+{
+/*PHYSICS*/
+
+const U = {
+  SI: { p: ["MPa", 1e6], d: ["mm", 1e-3], L: ["m", 1], m: ["kg/s", 1], v: ["m/s", 1] },
+  US: { p: ["psi", PSI], d: ["in", 0.0254], L: ["ft", 0.3048], m: ["lbm/s", 0.45359237], v: ["ft/s", 0.3048] },
+};
+const KINDS = {
+  line:    { name: "Line",    def: { label: "Feed line", d: 0.0095, L: 1.5, roughness: 1.5e-6 }, f: [["d","Inner diameter","d"],["L","Length","L"],["roughness","Roughness (µm)","r"]] },
+  fitting: { name: "Fitting", def: { label: "90° elbow", d: 0.0095, K: 0.9 }, f: [["d","Inner diameter","d"],["K","K factor",null]] },
+  valve:   { name: "Valve",   def: { label: "Ball valve", Cv: 3 }, f: [["Cv","Cv",null]] },
+  orifice: { name: "Orifice", def: { label: "Injector", d: 0.0012, n: 12, Cd: 0.7 }, f: [["d","Hole diameter","d"],["n","Holes",null],["Cd","Cd",null]] },
+  venturi: { name: "Venturi", def: { label: "Cav. venturi", dThroat: 0.003, Cd: 0.95, recovery: 0.8 }, f: [["dThroat","Throat diameter","d"],["Cd","Cd",null],["recovery","Max Pdown/Pup",null]] },
+};
+const LEGS = { ox: "Oxidizer", fuel: "Fuel" };
+const mk = (kind, o = {}) => ({ kind, ...KINDS[kind].def, ...o });
+
+const PRESETS = {
+  "N2O / ethanol (sample)": () => ({ units: "SI", mode: "size", pc: 2e6, mdot: 0.6, of: 3.5, legs: {
+    ox: { fluid: "n2o", pSupply: 5.5e6, comps: [mk("valve",{Cv:4,label:"Main ox valve"}), mk("line",{d:0.0095,L:1.2}), mk("fitting",{d:0.0095,K:1.8,label:"2× elbows"}), mk("orifice",{d:0.0015,n:16,Cd:0.7,label:"Ox injector"})] },
+    fuel: { fluid: "ethanol", pSupply: 3.5e6, comps: [mk("valve",{Cv:2.5,label:"Main fuel valve"}), mk("line",{d:0.00635,L:1.2}), mk("fitting",{d:0.00635,K:0.9}), mk("orifice",{d:0.0009,n:16,Cd:0.7,label:"Fuel injector"})] } } }),
+  "LOX / RP-1 with venturis (sample)": () => ({ units: "SI", mode: "size", pc: 2.5e6, mdot: 1.2, of: 2.3, legs: {
+    ox: { fluid: "lox", pSupply: 4.5e6, comps: [mk("line",{d:0.0127,L:2,label:"Ox run"}), mk("venturi",{dThroat:0.006,label:"Ox venturi"}), mk("valve",{Cv:8,label:"Main ox valve"}), mk("orifice",{d:0.0016,n:20,Cd:0.75,label:"Ox injector"})] },
+    fuel: { fluid: "rp1", pSupply: 4.5e6, comps: [mk("line",{d:0.0095,L:2,label:"Fuel run"}), mk("venturi",{dThroat:0.0045,label:"Fuel venturi"}), mk("valve",{Cv:5,label:"Main fuel valve"}), mk("orifice",{d:0.0011,n:20,Cd:0.75,label:"Fuel injector"})] } } }),
+  "Water cold flow, one leg (sample)": () => ({ units: "US", mode: "rate", pc: 101325, mdot: 0.5, of: 1, legs: {
+    ox: { fluid: "water", pSupply: 300*PSI+101325, comps: [mk("line",{d:0.0095,L:3}), mk("valve",{Cv:3}), mk("orifice",{d:0.0015,n:10,Cd:0.7,label:"Test injector"})] },
+    fuel: { fluid: "water", pSupply: 300*PSI+101325, comps: [mk("line",{d:0.0095,L:3}), mk("valve",{Cv:3}), mk("orifice",{d:0.0015,n:10,Cd:0.7,label:"Test injector"})] } } }),
+};
+
+const KEY = "feedsys.v1";
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || !S.legs) S = PRESETS["N2O / ethanol (sample)"]();
+const hist = [];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const snap = () => { hist.push(JSON.stringify(S)); if (hist.length > 100) hist.shift(); };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const u = (dim) => U[S.units][dim];
+const sig = (x, n = 3) => { if (!isFinite(x)) return "—"; const a = Math.abs(x); return a >= 1000 ? Math.round(x).toLocaleString() : (+x.toPrecision(n)).toString(); };
+const show = (si, dim) => dim === "r" ? sig(si / 1e-6) : dim ? sig(si / u(dim)[1], 4) : sig(si, 4);
+const fmt = (si, dim, n = 3) => sig(si / u(dim)[1], n) + " " + u(dim)[0];
+const toSI = (v, dim) => dim === "r" ? v * 1e-6 : dim ? v * u(dim)[1] : v;
+const legMdot = () => splitMdot(S.mdot, S.of);
+
+// ---------- compute ----------
+function compute() {
+  const out = {};
+  const split = legMdot();
+  for (const k in LEGS) {
+    const L = S.legs[k], f = FLUIDS[L.fluid];
+    let mdot = S.mode === "size" ? split[k] : solveMdot(L.comps, f, L.pSupply, S.pc);
+    const a = analyzeChain(L.comps, f, mdot, S.pc);
+    const pUp = S.mode === "size" ? a.pUpstream : L.pSupply;
+    const dpInj = a.drops.filter((d) => d.kind === "orifice").reduce((s, d) => s + d.dp, 0);
+    out[k] = { ...a, mdot, pUp, f, stiff: injectorStiffness(dpInj, S.pc), hasInj: L.comps.some((c) => c.kind === "orifice") };
+  }
+  return out;
+}
+
+// ---------- render: inputs ----------
+function renderTop() {
+  for (const b of $("units").children) b.setAttribute("aria-pressed", b.dataset.u === S.units);
+  for (const b of $("mode").children) b.setAttribute("aria-pressed", b.dataset.m === S.mode);
+  $("lpc").firstChild.textContent = `Chamber pressure (${u("p")[0]})`;
+  $("lmd").firstChild.textContent = `Total mass flow (${u("m")[0]})`;
+  $("pc").value = show(S.pc, "p"); $("mdot").value = show(S.mdot, "m"); $("of").value = S.of;
+  $("mdot").disabled = $("of").disabled = S.mode === "rate";
+}
+function renderLegs() {
+  const fl = Object.entries(FLUIDS);
+  $("legs").innerHTML = Object.entries(LEGS).map(([k, name]) => {
+    const L = S.legs[k];
+    return `<div class="leg ${k}"><header><h2>${name}</h2>
+      <label>Propellant<select data-leg="${k}" data-g="fluid">${fl.map(([id, f]) => `<option value="${id}"${id === L.fluid ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>
+      <label${S.mode === "size" ? ' hidden' : ""}>Supply pressure (${u("p")[0]})<input type="number" step="any" inputmode="decimal" data-leg="${k}" data-g="pSupply" value="${show(L.pSupply, "p")}"></label>
+      </header>
+      <ol>${L.comps.map((c, i) => `<li class="comp"><div class="ch"><span class="kind">${KINDS[c.kind].name}</span>
+        <input aria-label="Name" data-leg="${k}" data-i="${i}" data-k="label" data-dim="" type="text" value="${esc(c.label || "")}">
+        <button type="button" class="sm ghost" data-act="up" data-leg="${k}" data-i="${i}" aria-label="Move up">↑</button>
+        <button type="button" class="sm ghost" data-act="down" data-leg="${k}" data-i="${i}" aria-label="Move down">↓</button>
+        <button type="button" class="sm ghost" data-act="del" data-leg="${k}" data-i="${i}" aria-label="Remove">✕</button></div>
+        <div class="f">${KINDS[c.kind].f.map(([key, lab, dim]) => `<label>${lab}${dim && dim !== "r" ? ` (${u(dim)[0]})` : ""}<input type="number" step="any" inputmode="decimal" data-leg="${k}" data-i="${i}" data-k="${key}" data-dim="${dim || ""}" value="${show(c[key] ?? 0, dim)}"></label>`).join("")}</div>
+        <div class="res" id="r-${k}-${i}"></div></li>`).join("")}</ol>
+      <div class="add"><select id="add-${k}" aria-label="Component to add">${Object.entries(KINDS).map(([id, K]) => `<option value="${id}">${K.name}</option>`).join("")}</select><button type="button" data-act="add" data-leg="${k}">Add component</button></div>
+      <div class="checks" id="chk-${k}"></div></div>`;
+  }).join("");
+}
+function renderSize() {
+  const T = S.tools || (S.tools = { stiff: 0.2, n: 16, Cd: 0.7, vPup: 4.5e6, vCd: 0.95 });
+  $("size").innerHTML = `
+   <div class="tool"><h3>Injector holes for a target stiffness</h3>
+    <div class="f">
+     <label>Stiffness ΔP/Pc (%)<input type="number" step="any" id="t-stiff" value="${sig(T.stiff * 100)}"></label>
+     <label>Holes per leg<input type="number" step="1" id="t-n" value="${T.n}"></label>
+     <label>Cd<input type="number" step="any" id="t-Cd" value="${T.Cd}"></label>
+    </div><div id="o-inj"></div></div>
+   <div class="tool"><h3>Cavitating venturi throat</h3>
+    <div class="f">
+     <label>Venturi inlet pressure (${u("p")[0]})<input type="number" step="any" id="t-vPup" value="${show(T.vPup, "p")}"></label>
+     <label>Cd<input type="number" step="any" id="t-vCd" value="${T.vCd}"></label>
+    </div><div id="o-ven"></div></div>`;
+}
+
+// ---------- render: results ----------
+function chart(svg, r, color) {
+  const W = svg.clientWidth || 300, H = svg.clientHeight || 260, padL = 40, padB = 70, padT = 10;
+  const nodes = [r.pUp, ...r.drops.map((d) => d.pOut)];
+  const max = Math.max(...nodes, S.pc) * 1.12, min = 0;
+  const y = (p) => padT + (H - padT - padB) * (1 - (p - min) / (max - min));
+  const n = r.drops.length + 2, bw = (W - padL) / n;
+  const x = (i) => padL + i * bw;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => max * t);
+  let s = ticks.map((p) => `<line x1="${padL}" x2="${W}" y1="${y(p)}" y2="${y(p)}" stroke="#3a424a" stroke-width="1"/><text x="${padL - 6}" y="${y(p) + 4}" fill="#aeb7bf" font-size="11" text-anchor="end">${sig(p / u("p")[1], 2)}</text>`).join("");
+  const bar = (i, top, bot, fill, lab, val) => {
+    const h = Math.max(1, y(bot) - y(top));
+    const short = lab.length > 12 ? lab.slice(0, 11) + "…" : lab, cx = x(i) + bw / 2, ty = H - padB + 12;
+    return `<rect x="${x(i) + bw * 0.12}" y="${y(top)}" width="${bw * 0.76}" height="${h}" fill="${fill}" rx="2"><title>${esc(lab)}: ${val} ${u("p")[0]}</title></rect>
+     <text x="${cx}" y="${y(top) - 4}" fill="#aeb7bf" font-size="10" text-anchor="middle">${bw > 34 ? val : ""}</text>
+     <text transform="translate(${cx + 4},${ty}) rotate(-40)" fill="#dfe4e8" font-size="11" text-anchor="end">${esc(short)}</text>`;
+  };
+  s += bar(0, r.pUp, 0, "#5b6670", "Supply", sig(r.pUp / u("p")[1], 3));
+  r.drops.forEach((d, i) => {
+    s += `<line x1="${x(i) + bw * 0.88}" x2="${x(i + 1) + bw * 0.12}" y1="${y(d.pIn)}" y2="${y(d.pIn)}" stroke="#7c8790" stroke-dasharray="3 3"/>`;
+    s += bar(i + 1, d.pIn, d.pOut, vis(d).length ? "#e8251a" : color, d.label || d.kind, "−" + sig(d.dp / u("p")[1], 2));
+  });
+  s += bar(n - 1, S.pc, 0, "#8a949c", "Chamber", sig(S.pc / u("p")[1], 3));
+  if (r.f.pv > 0 && r.f.pv < max) s += `<line x1="${padL}" x2="${W}" y1="${y(r.f.pv)}" y2="${y(r.f.pv)}" stroke="#ffb03a" stroke-dasharray="6 4"/><text x="${W - 4}" y="${y(r.f.pv) - 4}" fill="#ffb03a" font-size="11" text-anchor="end">vapor pressure</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+
+let R;
+const vis = (d) => d.warnings.filter((w) => !w.startsWith("Static pressure below"));
+function renderResults() {
+  R = compute();
+  const tot = R.ox.mdot + R.fuel.mdot, of = R.ox.mdot / R.fuel.mdot;
+  const rd = [];
+  if (S.mode === "size") {
+    rd.push([fmt(R.ox.pUp, "p"), "Ox supply pressure needed"], [fmt(R.fuel.pUp, "p"), "Fuel supply pressure needed"]);
+  } else {
+    rd.push([fmt(tot, "m"), "Total mass flow"], [sig(of), "O/F ratio"]);
+  }
+  for (const k in LEGS) if (R[k].hasInj) rd.push([sig(R[k].stiff * 100, 3) + "%", `${LEGS[k]} injector stiffness`, R[k].stiff < 0.15]);
+  $("read").innerHTML = rd.map(([b, s, bad]) => `<div${bad ? ' class="bad"' : ""}><b>${b}</b><span>${s}</span></div>`).join("");
+  $("tox").textContent = `Oxidizer pressure budget (${u("p")[0]}), ${fmt(R.ox.mdot, "m")}`;
+  $("tfu").textContent = `Fuel pressure budget (${u("p")[0]}), ${fmt(R.fuel.mdot, "m")}`;
+
+  for (const k in LEGS) {
+    const r = R[k];
+    r.drops.forEach((d, i) => {
+      const el = $(`r-${k}-${i}`); if (!el) return;
+      el.innerHTML = `ΔP <b>${fmt(d.dp, "p")}</b> · in ${fmt(d.pIn, "p")} → out ${fmt(d.pOut, "p")}` +
+        (d.velocity !== undefined ? ` · v ${fmt(d.velocity, "v")}` : "") + (d.re ? ` · Re ${sig(d.re, 2)}` : "") +
+        vis(d).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
+    });
+    const c = [];
+    if (r.hasInj) {
+      const s = r.stiff * 100;
+      c.push([s >= 15 ? "ok" : "bad", s >= 15 ? "OK" : "Low", `Injector stiffness ${sig(s)}% of Pc. Usual guidance is 15 to 25% to decouple feed and chamber; RDRE injectors also see backflow from each wave pass, so more margin helps.`]);
+    } else c.push(["info", "Note", "No orifice in this leg, so injector stiffness is not checked. Add an Orifice as the injector."]);
+    const vmax = Math.max(0, ...r.drops.filter((d) => d.kind === "line").map((d) => d.velocity || 0));
+    if (vmax) c.push([vmax <= 10 ? "ok" : "bad", vmax <= 10 ? "OK" : "High", `Peak line velocity ${fmt(vmax, "v")} (keep under about 10 m/s for waterhammer and erosion).`]);
+    const vm = r.vaporMargin;
+    c.push([vm > 0 ? "ok" : "bad", vm > 0 ? "OK" : "Flash", vm > 0 ? `Vapor margin ${fmt(vm, "p")} above vapor pressure upstream of the injector.` : `Upstream static pressure drops ${fmt(-vm, "p")} below vapor pressure: the liquid will flash or cavitate. ${r.f.note || "Raise supply pressure or reduce upstream losses."}`]);
+    if (r.drops.some((d) => d.kind === "venturi")) {
+      const bad = r.drops.some((d) => d.kind === "venturi" && d.warnings.length);
+      c.push([bad ? "bad" : "ok", bad ? "Unchoked" : "OK", bad ? "A venturi is not choked, so flow is no longer set by the venturi alone." : "Venturi choked: flow is held independent of downstream pressure."]);
+    }
+    if (S.mode === "rate" && r.pUp <= S.pc) c.push(["bad", "No flow", "Supply pressure is below chamber pressure."]);
+    $(`chk-${k}`).innerHTML = c.map(([cls, t, m]) => `<div class="chk ${cls}"><i>${t}</i><span>${esc(m)}</span></div>`).join("");
+  }
+  drawCharts();
+  sizing();
+  $("json").value = JSON.stringify(S, null, 1);
+  save();
+}
+function drawCharts() { if (!R) return; chart($("cox"), R.ox, "#6f9dff"); chart($("cfuel"), R.fuel, "#c9ced3"); }
+
+function sizing() {
+  const T = S.tools;
+  $("o-inj").innerHTML = Object.keys(LEGS).map((k) => {
+    const r = R[k];
+    const d = sizeOrificeDiameter(r.mdot, r.f, T.stiff * S.pc, T.Cd, T.n);
+    return `<div class="row" style="justify-content:space-between"><div><span class="note">${LEGS[k]}, ${fmt(r.mdot, "m")}</span><div class="out">${T.n} × ${fmt(d, "d", 3)}</div></div><button type="button" class="ghost sm" data-act="applyInj" data-leg="${k}" data-v="${d}">Apply to ${LEGS[k].toLowerCase()} injector</button></div>`;
+  }).join("");
+  $("o-ven").innerHTML = Object.keys(LEGS).map((k) => {
+    const r = R[k];
+    let txt, d = NaN;
+    try { d = sizeVenturiThroat(r.mdot, r.f, T.vPup, T.vCd); txt = fmt(d, "d", 3); } catch (e) { txt = "Inlet must exceed vapor pressure"; }
+    return `<div class="row" style="justify-content:space-between"><div><span class="note">${LEGS[k]}, ${fmt(r.mdot, "m")}, choked below ${fmt(0.8 * T.vPup, "p")} downstream</span><div class="out">${txt}</div></div>${isFinite(d) ? `<button type="button" class="ghost sm" data-act="applyVen" data-leg="${k}" data-v="${d}">Apply to ${LEGS[k].toLowerCase()} venturi</button>` : ""}</div>`;
+  }).join("");
+}
+
+const all = () => { renderTop(); renderLegs(); renderSize(); renderResults(); };
+
+// ---------- events ----------
+let typing = null;
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!typing) snap();
+  clearTimeout(typing); typing = setTimeout(() => (typing = null), 800);
+  if (t.id === "pc" || t.id === "mdot") { const v = parseFloat(t.value); if (isFinite(v) && v > 0) S[t.id] = toSI(v, t.id === "pc" ? "p" : "m"); }
+  else if (t.id === "of") { const v = parseFloat(t.value); if (isFinite(v) && v > 0) S.of = v; }
+  else if (t.id && t.id.startsWith("t-")) {
+    const key = t.id.slice(2), v = parseFloat(t.value); if (!isFinite(v) || v <= 0) return;
+    S.tools[key] = key === "stiff" ? v / 100 : key === "vPup" ? toSI(v, "p") : v;
+  } else if (t.dataset.leg && t.dataset.g === "pSupply") { const v = parseFloat(t.value); if (isFinite(v)) S.legs[t.dataset.leg].pSupply = toSI(v, "p"); }
+  else if (t.dataset.leg && t.dataset.i !== undefined) {
+    const c = S.legs[t.dataset.leg].comps[+t.dataset.i];
+    if (t.dataset.k === "label") c.label = t.value;
+    else { const v = parseFloat(t.value); if (!isFinite(v) || v <= 0) return; c[t.dataset.k] = toSI(v, t.dataset.dim || null); }
+  } else return;
+  renderResults();
+});
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.g === "fluid") { snap(); S.legs[t.dataset.leg].fluid = t.value; renderResults(); }
+  else if (t.id === "preset" && t.value) { snap(); S = PRESETS[t.value](); t.value = ""; all(); }
+  else if (t.id === "file" && t.files[0]) { t.files[0].text().then(loadJSON); t.value = ""; }
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.u && b.dataset.u !== S.units) { snap(); S.units = b.dataset.u; all(); return; }
+  if (b.dataset.m && b.dataset.m !== S.mode) {
+    snap();
+    if (b.dataset.m === "rate") for (const k in LEGS) S.legs[k].pSupply = R[k].pUp; // carry the sized pressures over
+    S.mode = b.dataset.m; all(); return;
+  }
+  const L = b.dataset.leg && S.legs[b.dataset.leg], i = +b.dataset.i;
+  switch (b.dataset.act || b.id) {
+    case "add": snap(); { const kind = $(`add-${b.dataset.leg}`).value; const inj = L.comps.findIndex((c) => c.kind === "orifice"); const at = kind === "orifice" || inj < 0 ? L.comps.length : inj; L.comps.splice(at, 0, mk(kind)); } break;
+    case "del": snap(); L.comps.splice(i, 1); break;
+    case "up": if (i > 0) { snap(); [L.comps[i - 1], L.comps[i]] = [L.comps[i], L.comps[i - 1]]; } break;
+    case "down": if (i < L.comps.length - 1) { snap(); [L.comps[i + 1], L.comps[i]] = [L.comps[i], L.comps[i + 1]]; } break;
+    case "applyInj": snap(); { let c = L.comps.find((c) => c.kind === "orifice"); if (!c) L.comps.push(c = mk("orifice")); c.d = +b.dataset.v; c.n = S.tools.n; c.Cd = S.tools.Cd; } break;
+    case "applyVen": snap(); { let c = L.comps.find((c) => c.kind === "venturi"); if (!c) { c = mk("venturi"); L.comps.splice(Math.min(1, L.comps.length), 0, c); } c.dThroat = +b.dataset.v; c.Cd = S.tools.vCd; } break;
+    case "undo": if (!hist.length) return; S = JSON.parse(hist.pop()); break;
+    case "copy": navigator.clipboard.writeText(JSON.stringify(S, null, 1)).then(() => msg("Copied."), () => { $("json").select(); msg("Select-all done; press Ctrl+C / Cmd+C."); }); return;
+    case "load": loadJSON($("json").value); return;
+    default: return;
+  }
+  all();
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.target.matches("input,textarea") && hist.length) { e.preventDefault(); S = JSON.parse(hist.pop()); all(); }
+});
+function msg(t) { $("msg").textContent = t; setTimeout(() => ($("msg").textContent = ""), 3000); }
+function loadJSON(txt) {
+  try {
+    const o = JSON.parse(txt);
+    if (!o.legs || !o.legs.ox || !o.legs.fuel) throw new Error("missing legs");
+    for (const k in LEGS) { if (!FLUIDS[o.legs[k].fluid]) throw new Error("unknown fluid"); o.legs[k].comps = o.legs[k].comps.filter((c) => KINDS[c.kind]); }
+    snap(); S = o; all(); msg("Loaded.");
+  } catch (err) { msg("Could not load: " + err.message); }
+}
+$("preset").insertAdjacentHTML("beforeend", Object.keys(PRESETS).map((p) => `<option>${esc(p)}</option>`).join(""));
+const chartObs = new ResizeObserver(drawCharts);
+chartObs.observe($("cox"));
+all();
+}
+</script>
+</body>
+</html>

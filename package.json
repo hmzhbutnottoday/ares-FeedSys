@@ -1,0 +1,12 @@
+{
+  "name": "ares-feedsys",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Feed system component board and pressure budget for liquid rocket cold-flow builds",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.ts"
+  }
+}

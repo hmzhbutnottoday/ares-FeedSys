@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed system board</title>
+<meta name="claude:search" content="An interactive blueprint board for laying out rocket propellant feed systems. Drag components such as tanks, valves, regulators, tubes and fittings onto a canvas, wire their ports together, and see red flags for mismatched fitting standards, sizes, genders, pressure ratings, temperatures and propellant material compatibility, with the joining procedure for each connection. Like a P&ID or Lucidchart diagram with a compatibility checker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#20252a);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4d5660,#9aa4ad);--line:light-dark(#b9c2ca,#353c43);--bp:#0f2c52;--bpl:#1d4275;--red:#e8251a;--amb:#f5a524;--grn:#3fb950}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(22px,3vw,32px)}h2{font-size:20px}h3{font-size:16px}
+header.bar{background:#0b0d0f;color:#eef1f3;padding:10px max(2vw,16px);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+header.bar h1{flex:1 1 220px;align-self:center}
+header.bar label{font-size:12px;color:#aeb7bf}
+label{display:grid;gap:3px;font-size:13px;font-weight:500}
+input,select,button,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+header.bar input,header.bar select{background:#22282e;color:#fff;border-color:#4a535c;min-height:40px;padding:6px 8px;width:7.5em}
+button{cursor:pointer;font-weight:600;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost{background:transparent;color:inherit;border-color:currentColor}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 390px}}
+#wrap{position:relative;background:var(--bp);min-height:62vh;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Inter,sans-serif}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#cfe0ff;pointer-events:none;padding:16px}
+#empty h2{font-size:26px;color:#fff;margin-bottom:6px}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.zoom button{background:#0b1f3a;color:#fff;border-color:#4f6d99;min-width:44px}
+#status{position:absolute;left:10px;bottom:12px;color:#a9c0e4;font-size:13px}
+aside{background:var(--bg);border-left:1px solid var(--line);overflow:auto;max-height:100%;display:flex;flex-direction:column}
+.tabs{display:flex;position:sticky;top:0;background:var(--bg);z-index:1;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:8px 4px;font-size:14px;white-space:nowrap;border:0;border-radius:0;background:transparent;color:var(--mute);font-weight:600;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.pane{padding:16px;display:grid;gap:12px;align-content:start}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.card{background:var(--card);border-radius:8px;padding:12px;display:grid;gap:8px}
+.flag{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.flag i{font-style:normal;font-weight:700;flex:none;width:3.6em}
+.flag.bad i{color:var(--red)}.flag.warn i{color:#c27c00}.flag.ok i{color:#1f8a3a}
+:root[data-theme=dark] .flag.warn i{color:var(--amb)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .flag.warn i{color:var(--amb)}}
+.fl{cursor:pointer;border:0;background:var(--card);color:var(--ink);text-align:start;font-weight:400;display:grid;gap:4px;padding:10px 12px}
+.fl b{font-weight:600}
+.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cat button{background:var(--card);color:var(--ink);border-color:var(--line);text-align:start;font-weight:500;font-size:14px;display:grid;gap:2px}
+.cat small{color:var(--mute);font-weight:400}
+ol.proc{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.port{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:13px;color:var(--mute)}
+.counts{display:flex;gap:2px}
+.counts div{flex:1;background:var(--card);padding:10px}
+.counts b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
+.counts .r b{color:var(--red)}.counts .a b{color:#c27c00}.counts .g b{color:#1f8a3a}
+textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,monospace}
+a{color:inherit}
+</style>
+</head>
+<body>
+<header class="bar">
+ <h1>Feed system board</h1>
+ <label>Oxidizer leg<select id="b-ox"></select></label>
+ <label>Fuel leg<select id="b-fuel"></select></label>
+ <label>Pressurant<select id="b-press"></select></label>
+ <label>Default MEOP (psi)<input id="b-meop" type="number" step="any" inputmode="decimal"></label>
+ <label>Safety factor<input id="b-sf" type="number" step="any" inputmode="decimal"></label>
+ <button type="button" class="ghost sm" id="undo" style="color:#fff">Undo</button>
+</header>
+<main>
+ <div id="wrap">
+  <svg id="cv" role="application" aria-label="Feed system diagram. Drag parts to move, drag from a port dot to another to connect."></svg>
+  <div id="empty"><h2>Start your feed system</h2><p>Add parts from the Add tab, then drag from one port dot to another to connect them.</p></div>
+  <span id="status" role="status"></span>
+  <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit" class="sm">Fit</button></div>
+ </div>
+ <aside>
+  <div class="tabs" role="tablist">
+   <button role="tab" id="t-flags" data-tab="flags">Red flags</button>
+   <button role="tab" id="t-add" data-tab="add">Add</button>
+   <button role="tab" id="t-sel" data-tab="sel">Selected</button>
+   <button role="tab" id="t-cold" data-tab="cold">Cold flow</button>
+   <button role="tab" id="t-file" data-tab="file">File</button>
+  </div>
+  <div class="pane" id="pane"></div>
+ </aside>
+</main>
+<script>
+{
+/*PHYSICS*/
+/*COMPAT*/
+/*COLDFLOW*/
+
+const use = (n) => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (id) => document.getElementById(id);
+const P = (name, std, size, gender) => ({ id: uid(), name, std, size, gender });
+const CATS = ["Tank", "Valve", "Check valve", "Regulator", "Orifice", "Relief / burst", "Sensor", "Tube", "Hose", "Fitting", "Adapter", "Venturi", "Injector", "Other"];
+
+// Generic starter parts with typical ratings: replace with your real part's datasheet values.
+const CATALOG = [
+  { name: "Run tank", category: "Tank", material: "al6061", seal: "none", pRating: 1500, tMin: -40, tMax: 65, ports: [["Outlet","npt","1/4","female"],["Fill","npt","1/4","female"],["Vent","npt","1/4","female"]] },
+  { name: "Pressurant bottle", category: "Tank", material: "al6061", seal: "none", pRating: 4500, tMin: -40, tMax: 65, service: "press", ports: [["Valve outlet","npt","1/4","female"]] },
+  { name: "Regulator", category: "Regulator", material: "brass", seal: "fkm", pRating: 3000, tMin: -20, tMax: 70, service: "press", ports: [["Inlet","npt","1/4","female"],["Outlet","npt","1/4","female"],["Gauge","npt","1/4","female"]] },
+  { name: "Ball valve, NPT", category: "Valve", material: "ss316", seal: "ptfe", pRating: 3000, tMin: -50, tMax: 200, ports: [["Inlet","npt","1/4","female"],["Outlet","npt","1/4","female"]] },
+  { name: "Ball valve, tube", category: "Valve", material: "ss316", seal: "ptfe", pRating: 3000, tMin: -50, tMax: 200, ports: [["Inlet","comp","1/4","female"],["Outlet","comp","1/4","female"]] },
+  { name: "Check valve, AN-4", category: "Check valve", material: "ss316", seal: "fkm", pRating: 3000, tMin: -20, tMax: 200, ports: [["Inlet","an","-4","male"],["Outlet","an","-4","male"]] },
+  { name: "Restrictor orifice (RO)", category: "Orifice", material: "ss316", seal: "none", pRating: 5000, tMin: -200, tMax: 200, service: "press", ports: [["Inlet","npt","1/4","female"],["Outlet","npt","1/4","female"]] },
+  { name: "Relief valve", category: "Relief / burst", material: "ss316", seal: "fkm", pRating: 3000, tMin: -20, tMax: 200, ports: [["Inlet","npt","1/4","male"]] },
+  { name: "Burst disc", category: "Relief / burst", material: "ss316", seal: "none", pRating: 3000, tMin: -200, tMax: 200, ports: [["Inlet","npt","1/4","male"]] },
+  { name: "Pressure transducer", category: "Sensor", material: "ss316", seal: "none", pRating: 3000, tMin: -40, tMax: 85, ports: [["Port","npt","1/4","male"]] },
+  { name: "SS tube, 1/4 in", category: "Tube", material: "ss316", seal: "none", pRating: 4000, tMin: -200, tMax: 200, ports: [["End A","comp","1/4","tube"],["End B","comp","1/4","tube"]] },
+  { name: "Flared tube, AN-4", category: "Tube", material: "ss316", seal: "none", pRating: 3000, tMin: -200, tMax: 200, ports: [["End A","an","-4","tube"],["End B","an","-4","tube"]] },
+  { name: "PTFE hose, AN-4", category: "Hose", material: "ss316", seal: "ptfe", pRating: 3000, tMin: -50, tMax: 200, ports: [["End A","an","-4","female"],["End B","an","-4","female"]] },
+  { name: "Male connector, tube × NPT", category: "Adapter", material: "ss316", seal: "none", pRating: 5000, tMin: -200, tMax: 200, ports: [["Tube","comp","1/4","female"],["Pipe","npt","1/4","male"]] },
+  { name: "Adapter, AN-4 × 1/4 NPT", category: "Adapter", material: "ss316", seal: "none", pRating: 5000, tMin: -200, tMax: 200, ports: [["Flare","an","-4","male"],["Pipe","npt","1/4","male"]] },
+  { name: "Union tee, tube", category: "Fitting", material: "ss316", seal: "none", pRating: 5000, tMin: -200, tMax: 200, ports: [["Run A","comp","1/4","female"],["Run B","comp","1/4","female"],["Branch","comp","1/4","female"]] },
+  { name: "Cavitating venturi", category: "Venturi", material: "ss316", seal: "none", pRating: 3000, tMin: -200, tMax: 200, ports: [["Inlet","an","-4","male"],["Outlet","an","-4","male"]] },
+  { name: "Injector manifold", category: "Injector", material: "ss316", seal: "none", pRating: 1500, tMin: -200, tMax: 300, ports: [["Inlet","npt","1/4","female"]] },
+];
+
+const REVIEW = [
+  ["datasheet", "Specs checked against the manufacturer datasheet"],
+  ["ports", "Port standards, sizes and genders confirmed on the part"],
+  ["rating", "Pressure and temperature rating cover MEOP × safety factor"],
+  ["material", "Body and seal materials checked for each fluid it will see"],
+  ["clean", "Cleaned for its service (O2 clean for oxidizer parts)"],
+  ["proof", "Proof or leak tested, or covered by the system proof test"],
+  ["source", "Published manufacturer ratings, or a used/cheap part that can be fully tested on N2 and returned"],
+  ["arrival", "Arrival test planned (lock-up, creep, flow vent) and done inside the return window"],
+];
+const reviewed = (p) => REVIEW.filter(([k]) => p.review && p.review[k]).length;
+const blank = () => ({ name: "Engine feed system", ox: "n2o", fuel: "ethanol", press: "gn2", meop: 1000, sf: 1.5, pBack: 0, parts: [], links: [] });
+let B = blank(), sel = null, tab = "add", view = { x: 40, y: 40, k: 1 };
+const hist = [];
+const snap = () => { hist.push(JSON.stringify(B)); if (hist.length > 80) hist.shift(); };
+
+// ---------- storage: db when available, this browser otherwise ----------
+const LKEY = "feedboard.v1";
+let db = null, loaded = false, saveT = null;
+try { const l = JSON.parse(localStorage.getItem(LKEY)); if (l && l.parts) B = l; } catch (e) {}
+function persist() {
+  try { localStorage.setItem(LKEY, JSON.stringify(B)); } catch (e) {}
+  if (!db || !loaded) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => db.doc("boards/main").set({ board: JSON.stringify(B), at: Date.now() }).then(() => status("Saved"), () => status("Could not save to cloud; kept in this browser")), 700);
+}
+function status(t) { $("status").textContent = t; }
+
+// ---------- geometry ----------
+const NW = 200, HH = 46, PH = 24;
+const nodeH = (p) => HH + Math.max(1, p.ports.length) * PH + 8;
+const portPos = (p, i) => ({ x: p.x + (i % 2 ? NW : 0), y: p.y + HH + i * PH + PH / 2 });
+const COL = { ok: "#3fb950", warn: "#f5a524", bad: "#e8251a" };
+
+let C = { parts: new Map(), links: new Map() }, CF = null;
+function check() {
+  try { CF = coldFlow(B); } catch (e) { CF = null; console.error(e); }
+  // MEOP by side: pressurant side sees the full bottle, each run tank sees its regulator's lock-up (or set point).
+  const meopBy = {};
+  if (CF && CF.pFull) meopBy.press = CF.pFull;
+  for (const r of B.parts.filter((x) => x.category === "Regulator" && x.hyd)) {
+    const v = r.hyd.lockup ?? r.hyd.setP, f = r.hyd.feeds;
+    if (v !== undefined && f) for (const k of f === "both" ? ["ox", "fuel"] : [f]) meopBy[k] = Math.max(meopBy[k] || 0, v);
+  }
+  C = checkBoard({ ...B, meopBy });
+  try { if (!CF) throw 0; for (const [id, fl] of CF.flags) C.parts.set(id, [...(C.parts.get(id) || []), ...fl]); } catch (e) {}
+}
+
+// ---------- canvas ----------
+const svg = $("cv");
+let wire = null;
+function draw() {
+  $("empty").hidden = B.parts.length > 0;
+  const byId = new Map(B.parts.map((p) => [p.id, p]));
+  let s = `<defs><pattern id="gr" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1d4275" stroke-width="1"/></pattern></defs>
+   <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#gr)" data-bg="1" transform="translate(${view.x % 24 - 24},${view.y % 24 - 24})"/>
+   <g transform="translate(${view.x},${view.y}) scale(${view.k})">`;
+  for (const l of B.links) {
+    const pa = byId.get(l.a.part), pb = byId.get(l.b.part); if (!pa || !pb) continue;
+    const a = portPos(pa, pa.ports.findIndex((x) => x.id === l.a.port)), b = portPos(pb, pb.ports.findIndex((x) => x.id === l.b.port));
+    const da = (pa.ports.findIndex((x) => x.id === l.a.port) % 2 ? 1 : -1) * 60, db2 = (pb.ports.findIndex((x) => x.id === l.b.port) % 2 ? 1 : -1) * 60;
+    const d = `M${a.x} ${a.y}C${a.x + da} ${a.y} ${b.x + db2} ${b.y} ${b.x} ${b.y}`;
+    const lv = worst(C.links.get(l.id)?.flags || []);
+    const on = sel && sel.t === "link" && sel.id === l.id;
+    s += `<path d="${d}" stroke="${COL[lv]}" stroke-width="${on ? 6 : 3.5}" fill="none" ${lv === "bad" ? 'stroke-dasharray="8 5"' : ""}/><path d="${d}" stroke="transparent" stroke-width="18" fill="none" data-link="${l.id}" style="cursor:pointer"/>`;
+  }
+  for (const p of B.parts) {
+    const lv = worst(C.parts.get(p.id) || []), h = nodeH(p), on = sel && sel.t === "part" && sel.id === p.id;
+    const svc = { ox: "OX", fuel: "FUEL", press: "PRESS", none: "" }[p.service];
+    s += `<g data-part="${p.id}" style="cursor:grab"><rect x="${p.x}" y="${p.y}" width="${NW}" height="${h}" rx="6" fill="#f4f7fb" stroke="${on ? "#fff" : COL[lv]}" stroke-width="${on ? 4 : 2.5}"/>
+      <rect x="${p.x}" y="${p.y}" width="${NW}" height="${HH - 6}" rx="6" fill="#e3e9f1"/>
+      <text x="${p.x + 10}" y="${p.y + 18}" font-size="13" font-weight="700" fill="#0b0d0f">${esc(p.name.length > 24 ? p.name.slice(0, 23) + "…" : p.name)}</text>
+      <text x="${p.x + 10}" y="${p.y + 33}" font-size="11" fill="#4d5660">${esc(p.category)}${p.pRating ? " · " + p.pRating + " psi" : ""}${p.source === "ai" ? " · AI, verify" : ""}${reviewed(p) === REVIEW.length ? " · reviewed" : ""}</text>
+      ${svc ? `<text x="${p.x + NW - 8}" y="${p.y + 18}" font-size="11" font-weight="700" fill="${p.service === "ox" ? "#1f56b3" : p.service === "fuel" ? "#9a4d00" : "#4d5660"}" text-anchor="end">${svc}</text>` : ""}
+      ${lv !== "ok" ? `<circle cx="${p.x + NW - 12}" cy="${p.y + 31}" r="6" fill="${COL[lv]}"/>` : ""}
+      ${p.ports.map((pt, i) => { const q = portPos(p, i), r = i % 2; return `<text x="${q.x + (r ? -12 : 12)}" y="${q.y + 4}" font-size="11.5" fill="#0b0d0f" text-anchor="${r ? "end" : "start"}">${esc(pt.name)} · ${esc(pt.size)} ${esc((STANDARDS[pt.std]?.name || pt.std).split(" ")[0])} ${pt.gender[0].toUpperCase()}</text>
+        <circle cx="${q.x}" cy="${q.y}" r="7" fill="#0f2c52" stroke="#fff" stroke-width="2" data-port="${p.id}/${pt.id}" style="cursor:crosshair"/><circle cx="${q.x}" cy="${q.y}" r="16" fill="transparent" data-port="${p.id}/${pt.id}" style="cursor:crosshair"/>`; }).join("")}
+      </g>`;
+  }
+  if (wire) s += `<path d="M${wire.x0} ${wire.y0}L${wire.x1} ${wire.y1}" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>`;
+  s += `</g>`;
+  svg.innerHTML = s;
+}
+const toWorld = (e) => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left - view.x) / view.k, y: (e.clientY - r.top - view.y) / view.k }; };
+let drag = null;
+svg.addEventListener("pointerdown", (e) => {
+  const t = e.target, w = toWorld(e);
+  if (t.dataset.port) {
+    const [pid, ptid] = t.dataset.port.split("/"); const p = B.parts.find((x) => x.id === pid);
+    const q = portPos(p, p.ports.findIndex((x) => x.id === ptid));
+    wire = { from: t.dataset.port, x0: q.x, y0: q.y, x1: w.x, y1: w.y };
+  } else if (t.dataset.link) { select("link", t.dataset.link); return; }
+  else {
+    const g = t.closest("[data-part]");
+    if (g) { const p = B.parts.find((x) => x.id === g.dataset.part); snap(); drag = { p, dx: w.x - p.x, dy: w.y - p.y, moved: false }; select("part", p.id, true); }
+    else { drag = { pan: true, sx: e.clientX - view.x, sy: e.clientY - view.y, moved: false }; }
+  }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener("pointermove", (e) => {
+  if (wire) { const w = toWorld(e); wire.x1 = w.x; wire.y1 = w.y; draw(); return; }
+  if (!drag) return;
+  drag.moved = true;
+  if (drag.pan) { view.x = e.clientX - drag.sx; view.y = e.clientY - drag.sy; }
+  else { const w = toWorld(e); drag.p.x = Math.round((w.x - drag.dx) / 8) * 8; drag.p.y = Math.round((w.y - drag.dy) / 8) * 8; }
+  draw();
+});
+svg.addEventListener("pointerup", (e) => {
+  if (wire) {
+    const el = document.elementFromPoint(e.clientX, e.clientY), to = el && el.dataset && el.dataset.port;
+    const from = wire.from; wire = null;
+    if (to && to !== from) connect(from, to); else draw();
+    return;
+  }
+  if (drag) { if (drag.pan && !drag.moved) select(null); else if (!drag.pan && !drag.moved) hist.pop(); else if (!drag.pan) persist(); }
+  drag = null;
+});
+svg.addEventListener("wheel", (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+function zoomAt(f, cx, cy) { const k = Math.min(2.5, Math.max(0.25, view.k * f)); view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; draw(); }
+function fit() {
+  if (!B.parts.length) { view = { x: 40, y: 40, k: 1 }; draw(); return; }
+  const r = svg.getBoundingClientRect();
+  const x0 = Math.min(...B.parts.map((p) => p.x)) - 30, y0 = Math.min(...B.parts.map((p) => p.y)) - 30;
+  const x1 = Math.max(...B.parts.map((p) => p.x + NW)) + 30, y1 = Math.max(...B.parts.map((p) => p.y + nodeH(p))) + 30;
+  const k = Math.min(1.4, Math.max(0.25, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+  view = { k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: (r.height - (y1 - y0) * k) / 2 - y0 * k }; draw();
+}
+function connect(from, to) {
+  const [ap, apt] = from.split("/"), [bp, bpt] = to.split("/");
+  if (ap === bp) { status("A part can't connect to itself."); draw(); return; }
+  const used = (k) => B.links.some((l) => l.a.part + "/" + l.a.port === k || l.b.part + "/" + l.b.port === k);
+  if (used(from) || used(to)) { status("That port is already connected. Delete its link first, or add a tee."); draw(); return; }
+  snap();
+  const l = { id: uid(), a: { part: ap, port: apt }, b: { part: bp, port: bpt } };
+  B.links.push(l); changed(); select("link", l.id);
+}
+
+// ---------- panel ----------
+function setTab(t) { tab = t; for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", b.dataset.tab === t); panel(); }
+function select(t, id, keepTab) { sel = t ? { t, id } : null; draw(); if (t) setTab("sel"); else if (tab === "sel") setTab("flags"); else panel(); }
+const flagRow = (f) => `<div class="flag ${f.level}"><i>${{ ok: "OK", warn: "Check", bad: "Red" }[f.level]}</i><span>${esc(f.msg)}</span></div>`;
+const opts = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}"${k === v ? " selected" : ""}>${esc(typeof n === "string" ? n : n.name)}</option>`).join("");
+function panel() {
+  const el = $("pane");
+  if (tab === "flags") {
+    const byId = new Map(B.parts.map((p) => [p.id, p]));
+    const groups = [];
+    for (const p of B.parts) { const f = C.parts.get(p.id) || []; groups.push({ t: "part", id: p.id, who: p.name, f, rv: reviewed(p) }); }
+    for (const l of B.links) { const f = (C.links.get(l.id)?.flags || []).filter((x) => x.level !== "ok"); if (f.length) groups.push({ t: "link", id: l.id, who: `Joint: ${byId.get(l.a.part)?.name} → ${byId.get(l.b.part)?.name}`, f }); }
+    const rank = (g) => (worst(g.f) === "bad" ? 0 : worst(g.f) === "warn" ? 1 : 2);
+    groups.sort((a, b) => rank(a) - rank(b));
+    const all = groups.flatMap((g) => g.f);
+    const okLinks = B.links.filter((l) => worst(C.links.get(l.id)?.flags || []) === "ok").length;
+    const done = B.parts.filter((p) => reviewed(p) === REVIEW.length).length;
+    el.innerHTML = `<div class="counts"><div class="r"><b>${all.filter((f) => f.level === "bad").length}</b>red flags</div><div class="a"><b>${all.filter((f) => f.level === "warn").length}</b>to check</div><div class="g"><b>${okLinks}</b>good joints</div><div><b>${done}/${B.parts.length}</b>reviewed</div></div>
+      ${groups.length ? groups.map((g) => `<button type="button" class="fl" data-go="${g.t}:${g.id}"><b>${esc(g.who)}${g.t === "part" ? ` <span class="note">· review ${g.rv}/${REVIEW.length}</span>` : ""}</b>${g.f.length ? g.f.map(flagRow).join("") : flagRow({ level: "ok", msg: "No issues found." })}</button>`).join("") : `<p class="note">Nothing on the board yet.</p>`}
+      <p class="note">These are basic screening checks from general guidance. Confirm ratings and material compatibility with each manufacturer's datasheet.</p>`;
+  } else if (tab === "add") {
+    el.innerHTML = `<div class="card"><h3>From a product link</h3>
+      <label>Product page URL<input id="ai-url" type="url" placeholder="https://…" inputmode="url"></label>
+      <div class="row"><button type="button" id="ai-go">Look up specs with AI</button><button type="button" class="ghost" id="link-blank">Add with link, fill in myself</button></div>
+      <p class="note" id="ai-msg">AI searches the web for the part's specs and fills in the form. Always check them against the datasheet.</p></div>
+      <div class="card"><h3>Starter parts</h3><p class="note">Generic parts with typical ratings. Edit them to match your real hardware.</p>
+      <div class="cat">${CATALOG.map((c, i) => `<button type="button" data-cat="${i}">${esc(c.name)}<small>${esc(c.ports.map((p) => p[2] + " " + STANDARDS[p[1]].name.split(" ")[0]).filter((v, j, a) => a.indexOf(v) === j).join(", "))}</small></button>`).join("")}</div></div>
+      <button type="button" class="ghost" id="add-blank">Blank part, fill in manually</button>`;
+  } else if (tab === "sel") {
+    if (!sel) { el.innerHTML = `<p class="note">Select a part or a connection on the board to see and edit it here.</p>`; return; }
+    if (sel.t === "part") partPanel(el); else linkPanel(el);
+  } else if (tab === "cold") {
+    el.innerHTML = coldPanel();
+  } else if (tab === "file") {
+    el.innerHTML = `<div class="card"><h3>Board</h3><label>Name<input id="b-name" value="${esc(B.name)}"></label>
+      <p class="note" id="savewhere">${db && loaded ? "Saved to your account automatically." : "Saved in this browser. Cloud saving starts once it connects."}</p></div>
+      <div class="card"><h3>Copy or load JSON</h3>
+      <div class="row"><button type="button" id="copy">Copy board JSON</button><button type="button" class="ghost" id="load">Load pasted JSON</button></div>
+      <textarea id="json" aria-label="Board JSON" spellcheck="false">${esc(JSON.stringify(B))}</textarea>
+      <label>Or load a .json file<input type="file" id="file" accept=".json,application/json"></label></div>
+      <div class="card"><h3>Start over</h3><button type="button" class="ghost" id="clear">Clear the board</button><p class="note">Undo brings it back.</p></div>`;
+  }
+}
+function partPanel(el) {
+  const p = B.parts.find((x) => x.id === sel.id); if (!p) { sel = null; panel(); return; }
+  const safeUrl = /^https:\/\//.test(p.url || "") ? p.url : "";
+  el.innerHTML = `<div class="card">
+   <label>Name<input data-f="name" value="${esc(p.name)}"></label>
+   <div class="grid2"><label>Category<select data-f="category">${CATS.map((c) => `<option${c === p.category ? " selected" : ""}>${c}</option>`).join("")}</select></label>
+   <label>Service<select data-f="service">${opts({ ox: "Oxidizer", fuel: "Fuel", press: "Pressurant", none: "Not set" }, p.service)}</select></label></div>
+   <label>Link${safeUrl ? ` · <a href="${esc(safeUrl)}" target="_blank" rel="noopener">open</a>` : ""}<input data-f="url" type="url" value="${esc(p.url || "")}" placeholder="https://…"></label>
+   <label>Tags (comma separated, e.g. O2 clean, flight)<input data-f="tags" value="${esc(p.tags.join(", "))}"></label>
+   <div class="grid2"><label>Body material<select data-f="material">${opts(MATERIALS, p.material)}</select></label>
+   <label>Seal / seat<select data-f="seal">${opts(SEALS, p.seal)}</select></label></div>
+   <div class="grid3"><label>Rating (psi)<input data-f="pRating" type="number" step="any" value="${p.pRating || ""}"></label>
+   <label>Min °C<input data-f="tMin" type="number" step="any" value="${p.tMin ?? ""}"></label>
+   <label>Max °C<input data-f="tMax" type="number" step="any" value="${p.tMax ?? ""}"></label></div>
+   <label>Notes<textarea data-f="notes" style="font:inherit;min-height:60px">${esc(p.notes || "")}</textarea></label></div>
+   ${HYD[p.category] ? `<div class="card"><h3>Cold-flow values</h3><div class="grid2">${HYD[p.category].map(([k, lab]) => `<label>${lab}<input type="number" step="any" inputmode="decimal" data-hy="${k}" value="${p.hyd && p.hyd[k] !== undefined ? p.hyd[k] : ""}"></label>`).join("")}
+     ${p.category === "Regulator" ? `<label>Feeds tank<select data-hy="feeds">${opts({ "": "Not set", ox: "Oxidizer tank", fuel: "Fuel tank", both: "Both tanks" }, (p.hyd && p.hyd.feeds) || "")}</select></label>` : ""}</div>
+     <p class="note">${p.category === "Regulator" ? "Inlet rating comes from the Rating field above." : p.category === "Tank" ? "Pressurant bottle: pressure when full and at swap. Run tank: leave blank if a regulator sets it." : "Used by the Cold flow tab."}</p></div>` : ""}
+   <div class="card"><h3>Checks</h3><div id="pflags">${(C.parts.get(p.id) || []).map(flagRow).join("") || flagRow({ level: "ok", msg: "No issues found." })}</div></div>
+   <div class="card"><h3>Your review (${reviewed(p)} of ${REVIEW.length})</h3>${REVIEW.map(([k, t]) => `<label style="display:flex;gap:10px;align-items:center;font-weight:400;font-size:15px"><input type="checkbox" data-rv="${k}"${p.review && p.review[k] ? " checked" : ""} style="min-height:0;width:20px;height:20px">${t}</label>`).join("")}</div>
+   <div class="card"><h3>Ports</h3>${p.ports.map((pt, i) => `<div class="port"><div class="row"><input data-pt="${i}" data-pf="name" value="${esc(pt.name)}" aria-label="Port name" style="flex:1"><button type="button" class="ghost sm" data-delport="${i}" aria-label="Remove port">✕</button></div>
+     <div class="grid3"><select data-pt="${i}" data-pf="std" aria-label="Standard">${opts(STANDARDS, pt.std)}</select>
+     <select data-pt="${i}" data-pf="size" aria-label="Size">${(STANDARDS[pt.std]?.sizes || []).map((z) => `<option${z === pt.size ? " selected" : ""}>${esc(z)}</option>`).join("")}</select>
+     <select data-pt="${i}" data-pf="gender" aria-label="Gender">${(STANDARDS[pt.std]?.genders || ["male", "female"]).map((g) => `<option${g === pt.gender ? " selected" : ""}>${g}</option>`).join("")}</select></div></div>`).join("")}
+     <button type="button" class="ghost sm" id="addport">Add port</button></div>
+   <div class="row"><button type="button" class="ghost" id="dup">Duplicate</button><button type="button" class="ghost" id="delpart">Delete part</button></div>`;
+}
+function linkPanel(el) {
+  const l = B.links.find((x) => x.id === sel.id); if (!l) { sel = null; panel(); return; }
+  const pa = B.parts.find((x) => x.id === l.a.part), pb = B.parts.find((x) => x.id === l.b.part);
+  const a = pa.ports.find((x) => x.id === l.a.port), b = pb.ports.find((x) => x.id === l.b.port);
+  const r = C.links.get(l.id) || { flags: [], procedure: [] };
+  const side = (p, pt) => `<div><b>${esc(p.name)}</b><div class="note">${esc(pt.name)}: ${esc(pt.size)} ${esc(STANDARDS[pt.std]?.name || pt.std)}, ${esc(pt.gender)}</div></div>`;
+  el.innerHTML = `<div class="card"><h3>Connection</h3>${side(pa, a)}${side(pb, b)}</div>
+   <div class="card"><h3>Verdict</h3>${r.flags.map(flagRow).join("")}</div>
+   ${worst(r.flags) !== "bad" ? `<div class="card"><h3>How to make this joint</h3><p class="note">${esc(STANDARDS[a.std]?.seal || "")}</p><ol class="proc">${r.procedure.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>` : ""}
+   <button type="button" class="ghost" id="dellink">Delete connection</button>`;
+}
+
+// ---------- cold flow panel ----------
+const LBM = 2.20462;
+function legsHtml() {
+  if (!CF) return `<p class="note">Cold-flow solver hit an error.</p>`;
+  return ["ox", "fuel"].map((k) => {
+    const L = CF.legs[k], name = k === "ox" ? "Oxidizer leg" : "Fuel leg", fl = BOARD_FLUIDS[k === "ox" ? B.ox : B.fuel]?.name || "";
+    if (!L.ok) return `<div class="card"><h3>${name} · ${esc(fl)}</h3><p>${esc(L.why)}</p></div>`;
+    const tot = L.drops.reduce((a, d) => a + d.dpPsi, 0) || 1;
+    return `<div class="card"><h3>${name} · ${esc(fl)}</h3>
+      <div class="counts"><div><b>${(L.mdot * LBM).toFixed(2)}</b>lbm/s (${L.mdot.toFixed(3)} kg/s)</div><div><b>${(L.perPsi * 100).toFixed(2)}%</b>flow change per psi</div><div><b>${L.scfm.toFixed(1)}</b>scfm N2 to hold ${L.pTank} psig</div></div>
+      <div class="note">Tank at ${L.pTank} psig${L.regulator ? " from " + esc(L.regulator.name) : ""}, discharging to ${B.pBack || 0} psig.</div>
+      ${L.drops.map((d) => `<div style="display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px"><span>${esc(d.label)}</span><span style="background:var(--line);border-radius:3px;height:14px"><span style="display:block;height:100%;width:${(100 * d.dpPsi / tot).toFixed(1)}%;background:${k === "ox" ? "#1f56b3" : "#9a4d00"};border-radius:3px"></span></span><span style="text-align:end">${d.dpPsi.toFixed(1)} psi</span></div>`).join("")}
+      ${L.skipped.length ? `<p class="note">Left out (no values entered): ${esc(L.skipped.join(", "))}.</p>` : ""}</div>`;
+  }).join("");
+}
+function coldPanel() {
+  const src = CF && CF.pFull ? `Pressurant source: ${CF.pFull} psig full, ${isFinite(CF.pSwap) ? CF.pSwap : "?"} psig at swap.` : "Add a pressurant Tank (service: pressurant) with its full and swap pressures.";
+  return `<div class="card"><h3>Cold flow</h3><p class="note">Steady flow from each run tank through the wired parts to its injector. Liquid drops use Darcy friction, Cv and orifice equations (Bernoulli with losses); gas checks use the Cv and choked-orifice equations. ${esc(src)}</p>
+    <label>Back pressure at the injector (psig, 0 = open catch)<input id="b-pBack" type="number" step="any" inputmode="decimal" value="${B.pBack || 0}"></label></div>
+    <div id="legs" style="display:grid;gap:12px">${legsHtml()}</div>
+    <p class="note">Regulator, orifice and relief checks show on each part and in Red flags. Hot-fire mode (chemistry, chamber pressure) comes later.</p>`;
+}
+
+// ---------- actions ----------
+function changed() { check(); draw(); persist(); if (tab !== "sel") { if (!(tab === "cold" && document.activeElement && document.activeElement.id === "b-pBack")) panel(); else $("legs").innerHTML = legsHtml(); } else refreshSel(); }
+function refreshSel() {
+  if (!sel) return panel();
+  if (sel.t === "part") { const f = $("pflags"); const p = B.parts.find((x) => x.id === sel.id); if (f && p) f.innerHTML = (C.parts.get(p.id) || []).map(flagRow).join("") || flagRow({ level: "ok", msg: "No issues found." }); }
+  else panel();
+}
+function place(part) {
+  const r = svg.getBoundingClientRect();
+  const n = B.parts.length;
+  part.x = Math.round(((r.width / 2 - view.x) / view.k - NW / 2 + (n % 5) * 24) / 8) * 8;
+  part.y = Math.round(((r.height / 3 - view.y) / view.k + (n % 5) * 24) / 8) * 8;
+  snap(); B.parts.push(part); check(); select("part", part.id);
+  persist();
+}
+const newPart = (o) => ({ id: uid(), name: "New part", category: "Other", tags: [], url: "", material: "ss316", seal: "none", pRating: 0, tMin: null, tMax: null,
+  service: "none", ports: [P("Port 1", "npt", "1/4", "female"), P("Port 2", "npt", "1/4", "female")], notes: "", source: "manual", x: 0, y: 0, ...o });
+function fromCatalog(c) {
+  const ox = /tank|valve|tube|hose|injector|venturi|check|relief|burst|sensor|adapter|fitting/i.test(c.category);
+  return newPart({ ...c, service: c.service || (ox ? "none" : "none"), tags: [], source: "catalog", ports: c.ports.map(([n, s, z, g]) => P(n, s, z, g)) });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tab) return setTab(b.dataset.tab);
+  if (b.dataset.go) { const [t, id] = b.dataset.go.split(":"); select(t, id); return; }
+  if (b.dataset.cat !== undefined) return place(fromCatalog(CATALOG[+b.dataset.cat]));
+  if (b.dataset.delport !== undefined) { const p = B.parts.find((x) => x.id === sel.id); snap(); const pt = p.ports.splice(+b.dataset.delport, 1)[0]; B.links = B.links.filter((l) => !(l.a.part === p.id && l.a.port === pt.id) && !(l.b.part === p.id && l.b.port === pt.id)); changed(); panel(); return; }
+  switch (b.id) {
+    case "add-blank": return place(newPart());
+    case "link-blank": { const u = $("ai-url").value.trim(); return place(newPart({ url: u, name: u ? nameFromUrl(u) : "New part" })); }
+    case "ai-go": return aiLookup();
+    case "addport": { const p = B.parts.find((x) => x.id === sel.id); snap(); p.ports.push(P("Port " + (p.ports.length + 1), "npt", "1/4", "female")); changed(); panel(); return; }
+    case "dup": { const p = B.parts.find((x) => x.id === sel.id); const c = JSON.parse(JSON.stringify(p)); c.id = uid(); c.ports.forEach((q) => (q.id = uid())); c.x += 32; c.y += 32; snap(); B.parts.push(c); check(); select("part", c.id); persist(); return; }
+    case "delpart": snap(); B.parts = B.parts.filter((x) => x.id !== sel.id); B.links = B.links.filter((l) => l.a.part !== sel.id && l.b.part !== sel.id); sel = null; changed(); setTab("flags"); return;
+    case "dellink": snap(); B.links = B.links.filter((x) => x.id !== sel.id); sel = null; changed(); setTab("flags"); return;
+    case "undo": if (!hist.length) return; B = JSON.parse(hist.pop()); syncBar(); changed(); panel(); return;
+    case "zin": return zoomAt(1.2, svg.clientWidth / 2, svg.clientHeight / 2);
+    case "zout": return zoomAt(1 / 1.2, svg.clientWidth / 2, svg.clientHeight / 2);
+    case "zfit": return fit();
+    case "copy": navigator.clipboard.writeText(JSON.stringify(B)).then(() => status("Copied"), () => { $("json").select(); status("Selected: press Ctrl+C / Cmd+C"); }); return;
+    case "load": return loadJSON($("json").value);
+    case "clear": snap(); B.parts = []; B.links = []; sel = null; changed(); return;
+  }
+});
+const nameFromUrl = (u) => { try { const s = new URL(u).pathname.split("/").filter(Boolean).pop() || new URL(u).hostname; return decodeURIComponent(s).replace(/[-_]+/g, " ").replace(/\.\w+$/, "").slice(0, 40); } catch (e) { return "New part"; } };
+let typing = null;
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => (typing = null), 800);
+  if (t.id && t.id.startsWith("b-")) {
+    const k = t.id.slice(2);
+    if (k === "meop" || k === "sf" || k === "pBack") { const v = parseFloat(t.value); if (!(v >= 0) || (k !== "pBack" && !(v > 0))) return; B[k] = v; } else B[k] = t.value;
+    return changed();
+  }
+  if (!sel || sel.t !== "part") return;
+  const p = B.parts.find((x) => x.id === sel.id); if (!p) return;
+  if (t.dataset.hy) {
+    const k = t.dataset.hy; p.hyd = { ...(p.hyd || {}) };
+    if (k === "feeds") p.hyd.feeds = t.value || undefined; else { const v = parseFloat(t.value); if (t.value === "") delete p.hyd[k]; else if (isFinite(v)) p.hyd[k] = v; else return; }
+    changed(); return;
+  }
+  if (t.dataset.rv) { p.review = { ...(p.review || {}), [t.dataset.rv]: t.checked }; changed(); const h = t.closest(".card").querySelector("h3"); h.textContent = `Your review (${reviewed(p)} of ${REVIEW.length})`; return; }
+  if (t.dataset.f) {
+    const f = t.dataset.f;
+    if (f === "tags") p.tags = t.value.split(",").map((s) => s.trim()).filter(Boolean);
+    else if (f === "pRating") p.pRating = parseFloat(t.value) || 0;
+    else if (f === "tMin" || f === "tMax") p[f] = t.value === "" ? null : parseFloat(t.value);
+    else p[f] = t.value;
+    changed();
+  } else if (t.dataset.pt !== undefined) {
+    const pt = p.ports[+t.dataset.pt]; pt[t.dataset.pf] = t.value;
+    if (t.dataset.pf === "std") { const S = STANDARDS[t.value]; if (!S.sizes.includes(pt.size)) pt.size = S.sizes[Math.min(2, S.sizes.length - 1)]; if (!S.genders.includes(pt.gender)) pt.gender = S.genders[0]; changed(); panel(); return; }
+    changed();
+  }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "file" && e.target.files[0]) { e.target.files[0].text().then(loadJSON); e.target.value = ""; } });
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,textarea,select")) return;
+  if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); $(sel.t === "part" ? "delpart" : "dellink")?.click(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "z" && hist.length) { e.preventDefault(); $("undo").click(); }
+});
+function loadJSON(txt) {
+  try { const o = JSON.parse(txt); if (!Array.isArray(o.parts) || !Array.isArray(o.links)) throw new Error("not a board"); snap(); B = { ...blank(), ...o }; sel = null; syncBar(); changed(); fit(); status("Loaded"); }
+  catch (err) { status("Could not load: " + err.message); }
+}
+function syncBar() {
+  $("b-ox").innerHTML = opts(Object.fromEntries(Object.entries(BOARD_FLUIDS).filter(([k, f]) => f.oxidizer || k === "water")), B.ox);
+  $("b-fuel").innerHTML = opts(Object.fromEntries(Object.entries(BOARD_FLUIDS).filter(([k, f]) => !f.oxidizer && !k.startsWith("g"))), B.fuel);
+  $("b-press").innerHTML = opts(Object.fromEntries(Object.entries(BOARD_FLUIDS).filter(([k]) => k.startsWith("g"))), B.press);
+  $("b-meop").value = B.meop; $("b-sf").value = B.sf;
+}
+
+// ---------- AI spec lookup ----------
+async function aiLookup() {
+  const url = $("ai-url").value.trim(), msg = $("ai-msg");
+  if (!/^https?:\/\//.test(url)) { msg.textContent = "Paste a full product page URL first."; return; }
+  const sample = await use("sample");
+  if (!sample) { msg.textContent = "AI lookup isn't available in this view. Use \"Add with link, fill in myself\"."; return; }
+  const lim = await sample.limits().catch(() => ({}));
+  msg.textContent = lim.webSearch ? "Searching for the part's specs…" : "Web search isn't available here, so AI will answer from what it knows. Check every value.";
+  $("ai-go").disabled = true;
+  const stds = Object.entries(STANDARDS).map(([k, s]) => `${k} = ${s.name}; sizes ${s.sizes.join(", ")}; genders ${s.genders.join("/")}`).join("\n");
+  const prompt = `You extract fluid-system component specs for a rocket feed system tool.
+Product page: ${url}
+You may not be able to open the URL itself: search for the manufacturer and part number it contains.
+Return ONLY a JSON object:
+{"name": short part name with maker and part number,
+ "category": one of ${JSON.stringify(CATS)},
+ "material": one of ${JSON.stringify(Object.keys(MATERIALS))} (body material),
+ "seal": one of ${JSON.stringify(Object.keys(SEALS))} (seat or seal material; "none" if metal only or unknown),
+ "pRating": max working pressure in psi as a number, 0 if unknown,
+ "tMin": min temperature in deg C or null, "tMax": max in deg C or null,
+ "ports": [{"name": e.g. "Inlet", "std": one standard id below, "size": one of that standard's sizes, "gender": one of its genders}],
+ "tags": short tags like "O2 clean" only if the source says so,
+ "notes": one or two sentences on what was uncertain or assumed,
+ "sources": [URLs you used]}
+Standards:
+${stds}
+For a tube fitting end that takes tube, use std "comp" with gender "female". Do not guess a value you cannot find: use 0 or null and say so in notes.`;
+  try {
+    const v = await sample.json(prompt, { webSearch: !!lim.webSearch, modelTier: "default" });
+    const pick = (x, set, d) => (Object.prototype.hasOwnProperty.call(set, x) ? x : d);
+    const ports = (Array.isArray(v.ports) ? v.ports : []).slice(0, 8).map((q, i) => {
+      const std = pick(q.std, STANDARDS, "npt"), S = STANDARDS[std];
+      return P(String(q.name || "Port " + (i + 1)).slice(0, 30), std, S.sizes.includes(q.size) ? q.size : S.sizes[Math.min(2, S.sizes.length - 1)], S.genders.includes(q.gender) ? q.gender : S.genders[0]);
+    });
+    const srcs = (Array.isArray(v.sources) ? v.sources : []).filter((s) => /^https:\/\//.test(s)).slice(0, 4);
+    place(newPart({
+      name: String(v.name || nameFromUrl(url)).slice(0, 60), category: CATS.includes(v.category) ? v.category : "Other",
+      material: pick(v.material, MATERIALS, "ss316"), seal: pick(v.seal, SEALS, "none"),
+      pRating: +v.pRating > 0 ? +v.pRating : 0, tMin: isFinite(parseFloat(v.tMin)) ? +v.tMin : null, tMax: isFinite(parseFloat(v.tMax)) ? +v.tMax : null,
+      ports: ports.length ? ports : [P("Port 1", "npt", "1/4", "female")], tags: (Array.isArray(v.tags) ? v.tags : []).map(String).slice(0, 6),
+      url, source: "ai", notes: "AI-extracted, verify against the datasheet. " + String(v.notes || "") + (srcs.length ? "\nSources: " + srcs.join(" ") : ""),
+    }));
+  } catch (err) {
+    const m = $("ai-msg"); if (m) m.textContent = err && err.code === "rate_limited" ? "AI is busy; try again in a minute." : err && err.code === "not_granted" ? "AI lookup wasn't allowed. Add the part with its link and fill it in yourself." : "Lookup failed. Add the part with its link and fill it in yourself.";
+  } finally { const g = $("ai-go"); if (g) g.disabled = false; }
+}
+
+// ---------- boot ----------
+syncBar(); check(); setTab(B.parts.length ? "flags" : "add"); draw();
+requestAnimationFrame(fit);
+const ro = new ResizeObserver(() => draw()); ro.observe(svg);
+use("db").then(async (d) => {
+  if (!d) { status("Saved in this browser"); return; }
+  db = d;
+  const t = setTimeout(() => status("Cloud save is slow to answer; working from this browser"), 10000);
+  try {
+    const s = await db.doc("boards/main").get();
+    clearTimeout(t);
+    if (s.exists) { const o = JSON.parse(s.data().board); if (o && Array.isArray(o.parts)) { B = { ...blank(), ...o }; syncBar(); check(); setTab(B.parts.length ? "flags" : "add"); fit(); } loaded = true; status("Saved to your account"); }
+    else if (!s.metadata || !s.metadata.fromCache) { loaded = true; if (B.parts.length) persist(); status("Saved to your account"); }
+  } catch (e) { clearTimeout(t); status("Cloud save unavailable; saved in this browser"); }
+});
+}
+</script>
+</body>
+</html>
