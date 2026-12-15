@@ -59,7 +59,7 @@ export function runChecks(B: AppBoard): Checks {
   return { ...c, cold, sys, meopBy };
 }
 export const levelOf = (f: Flag[] | undefined): Level => worst(f ?? []);
-export const COL: Record<Level, string> = { ok: "#3fb950", warn: "#f5a524", bad: "#e8251a" };
+export const COL: Record<Level, string> = { ok: "#1e8e3e", warn: "#e8a200", bad: "#d93025" };
 
 // ---------- storage ----------
 const LKEY = "feedboard.v1";

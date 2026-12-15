@@ -11,7 +11,7 @@ function TubeEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 3, offset: 16 });
   const d = data!;
   return <>
-    {selected && <BaseEdge path={path} style={{ stroke: "#f5a524", strokeWidth: d.w + 8, opacity: 0.45 }} />}
+    {selected && <BaseEdge path={path} style={{ stroke: "#1f5fbf", strokeWidth: d.w + 6, opacity: 0.25 }} />}
     <BaseEdge id={id} path={path} markerEnd={markerEnd} interactionWidth={20} style={{ stroke: d.color, strokeWidth: d.w, strokeDasharray: d.dash }} />
     {d.level !== "ok" && <EdgeLabelRenderer>
       <div className="eb nodrag nopan" style={{ transform: `translate(-50%,-50%) translate(${lx}px,${ly}px)`, background: COL[d.level] }} aria-label={d.level === "bad" ? "Red flag" : "Check"}>!</div>

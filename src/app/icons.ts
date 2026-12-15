@@ -95,3 +95,11 @@ export function anchors(p: AppPart): Map<string, XY> {
   for (const pt of p.ports) if (!res.has(pt.id)) for (const q of free) if (take(pt.id, q)) break;
   return res;
 }
+export type Role = "in" | "out" | "any";
+/** Inlet, outlet or either, from where the port sits on its icon. */
+export function portRoles(p: AppPart): Map<string, Role> {
+  const a = ANCH[iconKey(p)] ?? { in: L, out: R, extra: [] }, at = anchors(p), m = new Map<string, Role>();
+  const eq = (x?: XY, y?: XY) => !!x && !!y && x[0] === y[0] && x[1] === y[1];
+  for (const pt of p.ports) { const q = at.get(pt.id); m.set(pt.id, p.ports.length < 2 ? "any" : eq(q, a.in) ? "in" : eq(q, a.out) ? "out" : "any"); }
+  return m;
+}

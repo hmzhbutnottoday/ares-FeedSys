@@ -86,7 +86,7 @@ export function HoverCard({ B, C, t, id, x, y }: { B: AppBoard; C: Checks; t: "p
     <div className="hc-k">Integrated spec sheet · {l.tube ? "tubing" : "joint"}</div>
     <h3>{up?.name} → {dn?.name}</h3>
     <div className="chips">{r && <span className="chip" style={{ background: LINE[r.side], color: "#fff" }}>{SVC[r.side]}</span>}<span className="chip">{l.tube ? "Tubing" : "Direct joint"}</span>
-      <span className="chip" style={{ background: { ok: "#1f8a3a", warn: "#a86a00", bad: "#e8251a" }[levelOf(j?.flags)], color: "#fff" }}>{LAB[levelOf(j?.flags)]}</span></div>
+      <span className="chip" style={{ background: { ok: "#1e8e3e", warn: "#e8a200", bad: "#d93025" }[levelOf(j?.flags)], color: "#fff" }}>{LAB[levelOf(j?.flags)]}</span></div>
     <div className="sec">Inputs</div><Dl rows={tubeInputRows(l)} />
     <div className="sec">Outputs, from the wiring</div><Dl rows={tubeOutputs(C, l).filter((x) => x[1] !== "—")} />
     <div className="sec">Checks</div><Flags f={j?.flags ?? []} />

@@ -3,9 +3,9 @@ import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { STANDARDS, type Level } from "../compat.ts";
 import { COL, type AppPart } from "./model.ts";
 import { REVIEW } from "./catalog.ts";
-import { iconSvg, anchors, sideOf } from "./icons.ts";
+import { iconSvg, anchors, sideOf, portRoles } from "./icons.ts";
 
-export type PartNodeData = { part: AppPart; level: Level; reviewed: number };
+export type PartNodeData = { part: AppPart; level: Level; reviewed: number; linked: string[] };
 export type PartNodeType = Node<PartNodeData, "part">;
 
 export const SIZE = 76; // on-board icon size in px; icons are drawn in a 48 box
@@ -16,6 +16,7 @@ function PartNode({ data, selected }: NodeProps<PartNodeType>) {
   const p = data.part;
   const svg = useMemo(() => iconSvg(p), [p]);
   const at = useMemo(() => anchors(p), [p]);
+  const roles = useMemo(() => portRoles(p), [p]);
   const done = data.reviewed === REVIEW.length;
   return (
     <div className={"ic-node" + (selected ? " sel" : "")} aria-label={p.name}>
@@ -24,9 +25,13 @@ function PartNode({ data, selected }: NodeProps<PartNodeType>) {
       {done && <span className="ic-done" title="Reviewed">✓</span>}
       <div className="ic-name"><b>{p.name}</b>{p.source === "ai" && <small>AI, verify</small>}</div>
       {p.ports.map((pt) => {
-        const q = at.get(pt.id) ?? [0, 24], s = sideOf(q);
-        return <Handle key={pt.id} id={pt.id} type="source" position={POS[s]} title={`${pt.name}: ${pt.size} ${(STANDARDS[pt.std]?.name ?? pt.std).split(" (")[0]} ${pt.gender}`}
-          style={{ left: q[0] * k, top: q[1] * k, right: "auto", bottom: "auto", transform: "translate(-50%,-50%)" }} />;
+        const q = at.get(pt.id) ?? [0, 24], s = sideOf(q), role = roles.get(pt.id) ?? "any";
+        // Simulink-style port mark: an arrow into the block for an inlet, out of it for an outlet
+        const ang = role === "any" ? 0 : ({ left: 0, right: 180, top: 90, bottom: 270 }[s] + (role === "out" ? 180 : 0)) % 360;
+        const open = !data.linked.includes(pt.id);
+        return <Handle key={pt.id} id={pt.id} type="source" position={POS[s]} className={`pm ${role}${open ? " open" : ""}`}
+          title={`${role === "in" ? "Inlet" : role === "out" ? "Outlet" : "Port"} ${pt.name}: ${pt.size} ${(STANDARDS[pt.std]?.name ?? pt.std).split(" (")[0]} ${pt.gender}${open ? " (open)" : ""}`}
+          style={{ left: q[0] * k, top: q[1] * k, right: "auto", bottom: "auto", transform: `translate(-50%,-50%) rotate(${ang}deg)` }} />;
       })}
     </div>
   );

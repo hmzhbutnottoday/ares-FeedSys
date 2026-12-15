@@ -7,7 +7,7 @@ import { GENERAL, fieldsFor, partOutputs } from "./spec.ts";
 import { FieldInput, Dl, tubeOutputs, TUBE_OD, SVC } from "./Sheet.tsx";
 import { iconSvg, LINE } from "./icons.ts";
 
-export type Tab = "flags" | "add" | "sel" | "cold" | "file";
+export type Tab = "add" | "sel" | "cold" | "file";
 type Mut = (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void;
 interface Props {
   B: AppBoard; C: Checks; sel: Sel; tab: Tab; rev: number; cloud: string;
@@ -22,14 +22,13 @@ const num = (s: string) => (s.trim() === "" ? undefined : isFinite(parseFloat(s)
 
 export default function Panel(props: Props) {
   const { tab, setTab } = props;
-  const tabs: [Tab, string][] = [["flags", "Red flags"], ["add", "Add"], ["sel", "Integrated spec sheet"], ["cold", "Cold flow"], ["file", "File"]];
+  const tabs: [Tab, string][] = [["sel", "Integrated spec sheet"], ["add", "Library"], ["cold", "Cold flow"], ["file", "Board data"]];
   return (
     <aside>
       <div className="tabs" role="tablist">
         {tabs.map(([t, n]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{n}</button>)}
       </div>
       <div className="pane">
-        {tab === "flags" && <Flags {...props} />}
         {tab === "add" && <Add {...props} />}
         {tab === "sel" && (props.sel?.t === "part" ? <PartEdit key={props.sel.id + ":" + props.rev} {...props} /> : props.sel?.t === "link" ? <LinkView key={props.sel.id + ":" + props.rev} {...props} /> : <p className="note">Integrated spec sheet: select a part or a line on the board to see its inputs, and the pressures and checks it gets from how it is wired.</p>)}
         {tab === "cold" && <Cold {...props} />}
@@ -37,36 +36,6 @@ export default function Panel(props: Props) {
       </div>
     </aside>
   );
-}
-
-function Flags({ B, C, select }: Props) {
-  const byId = new Map(B.parts.map((p) => [p.id, p]));
-  type G = { t: "part" | "link"; id: string; who: string; f: Flag[]; rv?: number };
-  const groups: G[] = B.parts.map((p) => ({ t: "part", id: p.id, who: p.name, f: C.parts.get(p.id) ?? [], rv: reviewed(p) }));
-  for (const l of B.links) {
-    const f = (C.links.get(l.id)?.flags ?? []).filter((x) => x.level !== "ok");
-    if (f.length) groups.push({ t: "link", id: l.id, who: `Joint: ${byId.get(l.a.part)?.name} → ${byId.get(l.b.part)?.name}`, f });
-  }
-  const rank = (g: G) => ({ bad: 0, warn: 1, ok: 2 })[levelOf(g.f)];
-  groups.sort((a, b) => rank(a) - rank(b));
-  const all = groups.flatMap((g) => g.f);
-  const okLinks = B.links.filter((l) => levelOf(C.links.get(l.id)?.flags) === "ok").length;
-  const done = B.parts.filter((p) => reviewed(p) === REVIEW.length).length;
-  return <>
-    <div className="counts">
-      <div className="r"><b>{all.filter((f) => f.level === "bad").length}</b>red flags</div>
-      <div className="a"><b>{all.filter((f) => f.level === "warn").length}</b>to check</div>
-      <div className="g"><b>{okLinks}</b>good joints</div>
-      <div><b>{done}/{B.parts.length}</b>reviewed</div>
-    </div>
-    {groups.length ? groups.map((g) => (
-      <button key={g.t + g.id} type="button" className="fl" onClick={() => select({ t: g.t, id: g.id })}>
-        <b>{g.who}{g.t === "part" && <span className="note"> · review {g.rv}/{REVIEW.length}</span>}</b>
-        {g.f.length ? g.f.map((f, i) => <FlagRow key={i} f={f} />) : <FlagRow f={{ level: "ok", msg: "No issues found." }} />}
-      </button>
-    )) : <p className="note">Nothing on the board yet.</p>}
-    <p className="note">These are basic screening checks from general guidance. Confirm ratings and material compatibility with each manufacturer's datasheet.</p>
-  </>;
 }
 
 function Add({ place, status }: Props) {
@@ -205,7 +174,7 @@ function Cold({ B, C, mutate }: Props) {
       return <div className="card" key={k}><h3>{name} · {fl}</h3>
         <div className="counts"><div><b>{(L.mdot! * LBM).toFixed(2)}</b>lbm/s ({L.mdot!.toFixed(3)} kg/s)</div><div><b>{(L.perPsi! * 100).toFixed(2)}%</b>flow change per psi</div><div><b>{L.scfm!.toFixed(1)}</b>scfm N2 to hold {L.pTank} psig</div></div>
         <div className="note">Tank at {L.pTank} psig{L.regulator ? " from " + L.regulator.name : ""}, discharging to {B.pBack ?? 0} psig.</div>
-        {L.drops!.map((d, i) => <div className="dbar" key={i}><span>{d.label}</span><span className="track"><span style={{ width: `${(100 * d.dpPsi / tot).toFixed(1)}%`, background: k === "ox" ? "#1f56b3" : "#9a4d00" }} /></span><span className="v">{d.dpPsi.toFixed(1)} psi</span></div>)}
+        {L.drops!.map((d, i) => <div className="dbar" key={i}><span>{d.label}</span><span className="track"><span style={{ width: `${(100 * d.dpPsi / tot).toFixed(1)}%`, background: k === "ox" ? "#2f6fc9" : "#d0333f" }} /></span><span className="v">{d.dpPsi.toFixed(1)} psi</span></div>)}
         {L.skipped!.length > 0 && <p className="note">Left out (no values entered): {L.skipped!.join(", ")}.</p>}
       </div>;
     })}
