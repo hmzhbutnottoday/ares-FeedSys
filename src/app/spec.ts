@@ -67,8 +67,9 @@ export function partOutputs(B: AppBoard, R: SystemResult | null, p: AppPart): Ro
   if (s.fIn !== undefined && s.fOut !== undefined && p.category !== "Tank") rows.push(["Pressure drop, flowing", f0(s.fIn - s.fOut, "psi", 1)]);
   const L = s.leg && R ? R.cold.legs[s.leg] : null;
   if (L?.ok) rows.push(["Flow through it", `${f0(L.mdot! * LBM, "lbm/s", 2)} (${legName})`]);
-  const meop = B.meopBy?.[p.service as Service] ?? (s.sIn ?? B.meop);
-  rows.push(["MEOP for its side", f0(meop, "psig")], ["Needed rating (MEOP × SF)", f0(meop * B.sf, "psi")]);
+  const known = s.sIn !== undefined || s.sOut !== undefined;
+  const meop = known ? Math.max(s.sIn ?? 0, s.sOut ?? 0) : B.meopBy?.[p.service as Service] ?? B.meop;
+  rows.push([known ? "MEOP here (from wiring)" : "MEOP (board default)", f0(meop, "psig")], ["Needed rating (MEOP × SF)", f0(meop * B.sf, "psi")]);
   if (p.pRating) rows.push(["Rating margin", `${(p.pRating / meop).toFixed(2)}× MEOP`]);
   const burst = n(p, "burst"); if (burst) rows.push(["Burst margin", `${(burst / meop).toFixed(1)}× MEOP`]);
   const fid = fluidFor(B as any, p.service as Service), fl = fid ? FLUIDS[fid] : undefined;

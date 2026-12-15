@@ -42,9 +42,11 @@ export function runChecks(B: AppBoard): Checks {
     const v = (r.hyd!.lockup ?? r.hyd!.setP) as number | undefined, f = r.hyd!.feeds as string | undefined;
     if (v !== undefined && f) for (const k of (f === "both" ? ["ox", "fuel"] : [f]) as Service[]) meopBy[k] = Math.max(meopBy[k] ?? 0, v);
   }
-  const Bm = { ...(B as Board), meopBy };
+  const Bm: Board = { ...(B as Board), meopBy };
   // pressures from the wiring; tube ratings use the same per-side MEOP as the parts
   try { sys = solveSystem(Bm); } catch (e) { console.error(e); }
+  // each part is rated against the highest static pressure it sees, where the wiring tells us
+  if (sys) { const m = new Map<string, number>(); for (const [id, q] of sys.parts) { const v = Math.max(q.sIn ?? -1, q.sOut ?? -1); if (v >= 0) m.set(id, v); } Bm.meopPart = m; }
   const c = checkBoard(Bm);
   const add = (id: string, fl: Flag[]) => c.parts.set(id, [...(c.parts.get(id) ?? []), ...fl]);
   if (cold) for (const [id, fl] of cold.flags) add(id, fl);

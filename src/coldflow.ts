@@ -127,6 +127,18 @@ export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
   return { ...L, ok: true, pTank, mdot, perPsi: mdot > 0 ? (m2 - mdot) / mdot : 0, scfm: requiredGasScfm(mdot, f.rho, pTank), drops, skipped };
 }
 
+/** Parts downstream of a part: walk away from the pressurant source (by link distance from it). */
+export function downstream(b: Board, id: string): Set<string> {
+  const adj = new Map<string, string[]>();
+  for (const l of b.links) { adj.set(l.a.part, [...(adj.get(l.a.part) ?? []), l.b.part]); adj.set(l.b.part, [...(adj.get(l.b.part) ?? []), l.a.part]); }
+  const dist = new Map<string, number>(), q: string[] = [];
+  for (const p of b.parts) if (p.category === "Tank" && p.service === "press") { dist.set(p.id, 0); q.push(p.id); }
+  while (q.length) { const u = q.shift()!; for (const v of adj.get(u) ?? []) if (!dist.has(v)) { dist.set(v, dist.get(u)! + 1); q.push(v); } }
+  const out = new Set<string>(), st = [id];
+  while (st.length) { const u = st.pop()!; for (const v of adj.get(u) ?? []) if (!out.has(v) && (dist.get(v) ?? Infinity) > (dist.get(u) ?? -1)) { out.add(v); st.push(v); } }
+  return out;
+}
+
 /** Cold-flow flags per part id, plus leg results. */
 export function coldFlow(b: Board) {
   const flags = new Map<string, Flag[]>();
@@ -166,9 +178,10 @@ export function coldFlow(b: Board) {
       if (!d) { add(p.id, { level: "warn", msg: "Enter the orifice bore to get its fail-open flow." }); continue; }
       const hi = chokedOrificeScfm(d, pFull + PATM), lo = chokedOrificeScfm(d, (isFinite(pSwap) ? pSwap : pFull) + PATM);
       add(p.id, { level: "ok", msg: `Choked flow ${lo.toFixed(0)} to ${hi.toFixed(0)} scfm between swap and full cylinder.` });
-      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator").map((r) => { const fe = (r as any).hyd?.feeds; return ((fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[fe as "ox" | "fuel"]?.scfm) || h(r, "need")) ?? 0; }));
+      const down = downstream(b, p.id);
+      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator" && down.has(r.id)).map((r) => { const fe = (r as any).hyd?.feeds; return ((fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[fe as "ox" | "fuel"]?.scfm) || h(r, "need")) ?? 0; }));
       if (need && lo < need) add(p.id, { level: "bad", msg: `At the swap point it passes only ${lo.toFixed(1)} scfm but the run needs ${need.toFixed(1)}: it will starve the regulator.` });
-      for (const r of b.parts.filter((x) => x.category === "Relief / burst" && x.service === "press")) {
+      for (const r of b.parts.filter((x) => x.category === "Relief / burst" && x.service === "press" && down.has(x.id))) {
         const cap = h(r, "cap");
         if (cap === undefined) add(r.id, { level: "warn", msg: `Enter relief capacity: it must pass the ${hi.toFixed(0)} scfm fail-open flow.` });
         else if (cap < hi) add(r.id, { level: "bad", msg: `Relief capacity ${cap} scfm is below the ${hi.toFixed(0)} scfm fail-open flow through ${p.name}.` });

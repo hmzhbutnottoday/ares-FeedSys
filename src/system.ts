@@ -6,11 +6,14 @@ import { coldFlow, tubeId } from "./coldflow.ts";
 
 /** Approximate allowable stress for tube rating (psi): tensile strength over about 3 to 4, room temperature. */
 export const ALLOW: Record<string, number> = {
-  ss316: 20000, ss304: 20000, al6061: 10500, brass: 8000, carbon: 15700, monel: 18700, inconel: 23300, copper: 6000, nylon: 0,
+  ss316: 20000, ss304: 20000, ss303: 18700, al6061: 10500, brass: 8000, carbon: 15700, monel: 18700, inconel: 23300, copper: 6000,
+  nylon: 470, // SAE J844 nylon air-brake tube: about 150 psig working for 1/4 x 0.040 at room temperature
 };
 /** Barlow's formula P = 2 S t / OD. */
 export const barlow = (S: number, wall: number, od: number) => (od > 0 ? (2 * S * wall) / od : 0);
 export const VMAX_FTS = 32.8; // about 10 m/s
+/** Port names that mean an actuator or pilot connection, not the flow path. */
+export const ACT = /actuat|pilot port|control port/i;
 
 export interface PartP { sIn?: number; sOut?: number; fIn?: number; fOut?: number; leg?: "ox" | "fuel" }
 export interface LinkP {
@@ -43,25 +46,32 @@ function propagate(b: Board, mode: "static" | "flow") {
   const inP = new Map<string, number>(), outP = new Map<string, number>(), up = new Map<string, string>(), seen = new Set<string>();
   const adj = new Map<string, Link[]>();
   for (const l of b.links) for (const e of [l.a.part, l.b.part]) adj.set(e, [...(adj.get(e) ?? []), l]);
+  // A valve's actuator port is its own pressure space: body pressure doesn't reach it, and actuation gas doesn't reach the body.
+  const byId = new Map(b.parts.map((p) => [p.id, p]));
+  const dom = (part: string, port: string) => (ACT.test(byId.get(part)?.ports.find((x) => x.id === port)?.name ?? "") ? "#act" : "");
   const walk = (seeds: Part[]) => {
     const q: string[] = [];
     for (const s of seeds) { const P = num(s, "P")!; seen.add(s.id); outP.set(s.id, P); inP.set(s.id, P); q.push(s.id); }
     while (q.length) {
-      const u = q.shift()!, pu = outP.get(u)!;
+      const uk = q.shift()!, u = uk.split("#")[0], ud = uk.slice(u.length), pu = outP.get(uk)!;
       for (const l of adj.get(u) ?? []) {
         if (up.has(l.id)) continue;
-        const v = l.a.part === u ? l.b.part : l.a.part;
-        if (seen.has(v)) continue;
-        up.set(l.id, u); seen.add(v); inP.set(v, pu);
-        const part = b.parts.find((x) => x.id === v); if (!part) continue;
-        const o = transfer(part, pu, mode, pBack);
-        if (o !== undefined) { outP.set(v, o); q.push(v); }
+        const mine = l.a.part === u ? l.a : l.b, other = l.a.part === u ? l.b : l.a;
+        if (dom(u, mine.port) !== ud) continue;
+        const vk = other.part + dom(other.part, other.port);
+        if (seen.has(vk)) continue;
+        up.set(l.id, u); seen.add(vk); inP.set(vk, pu);
+        const part = byId.get(other.part); if (!part) continue;
+        const o = vk.endsWith("#act") ? pu : transfer(part, pu, mode, pBack);
+        if (o !== undefined) { outP.set(vk, o); q.push(vk); }
       }
     }
   };
   // pressurant first; then any propellant tank that has its own pressure and wasn't reached (e.g. self-pressurized N2O)
   walk(b.parts.filter((p) => p.category === "Tank" && p.service === "press" && num(p, "P") !== undefined));
   walk(b.parts.filter((p) => p.category === "Tank" && p.service !== "press" && num(p, "P") !== undefined && !seen.has(p.id)));
+  // a part only reached through its actuator port reports the actuation pressure
+  for (const k of [...inP.keys()]) if (k.endsWith("#act")) { const id = k.slice(0, -4); if (!inP.has(id)) { inP.set(id, inP.get(k)!); outP.set(id, outP.get(k)!); } }
   return { inP, outP, up };
 }
 
@@ -94,7 +104,7 @@ export function solveSystem(b: Board): SystemResult {
     if (t) {
       const id = tubeId(l);
       if (id !== undefined && id > 0) { R.id = id; R.area = (Math.PI / 4) * id * id; if (t.len) R.vol = R.area * t.len * 12; }
-      R.meop = b.meopBy?.[side] ?? R.sP ?? b.meop;
+      R.meop = R.sP ?? b.meopBy?.[side] ?? b.meop;
       if (!t.od || t.wall === undefined) R.flags.push({ level: "warn", msg: "Enter the tube OD and wall to rate it." });
       else if (id !== undefined && id <= 0) R.flags.push({ level: "bad", msg: "Wall is too thick for this OD." });
       else {
@@ -102,6 +112,7 @@ export function solveSystem(b: Board): SystemResult {
         R.rating = barlow(Sa, t.wall, t.od);
         const need = R.meop * b.sf, mat = MATERIALS[t.material ?? "ss316"] ?? t.material;
         if (!Sa) R.flags.push({ level: "bad", msg: `${mat} tubing has no pressure rating here: use metal tube or a rated hose.` });
+        else if (t.material === "nylon" && R.meop > 150) R.flags.push({ level: "bad", msg: `Nylon tube sees ${Math.round(R.meop)} psi: plastic air-brake tube is for about 150 psig and below. Use metal tube.` });
         else if (R.rating < R.meop) R.flags.push({ level: "bad", msg: `Tube rated about ${Math.round(R.rating)} psi (Barlow), below the ${Math.round(R.meop)} psi it sees.` });
         else if (R.rating < need) R.flags.push({ level: "warn", msg: `Tube rated about ${Math.round(R.rating)} psi (Barlow), below MEOP × ${b.sf} = ${Math.round(need)} psi.` });
         else R.flags.push({ level: "ok", msg: `Tube rated about ${Math.round(R.rating)} psi (Barlow, ${mat}), ${(R.rating / R.meop).toFixed(1)}× the ${Math.round(R.meop)} psi it sees.` });
@@ -124,8 +135,6 @@ export function systemFlags(b: Board, R: SystemResult) {
   for (const p of b.parts) {
     const s = R.parts.get(p.id)!, pin = s.sIn;
     if (pin === undefined) continue;
-    if (p.pRating && pin > p.pRating && b.meopBy?.[p.service] === undefined)
-      add(p.id, { level: "bad", msg: `Sees ${Math.round(pin)} psig here, above its ${p.pRating} psi rating.` });
     if (p.category === "Sensor") {
       const r = num(p, "range");
       if (r !== undefined) {
@@ -144,7 +153,7 @@ export function systemFlags(b: Board, R: SystemResult) {
     }
     const proof = num(p, "proof");
     if (proof !== undefined) {
-      const meop = b.meopBy?.[p.service] ?? Math.max(pin, 0);
+      const meop = Math.max(pin, s.sOut ?? 0);
       if (proof < 1.5 * meop) add(p.id, { level: "warn", msg: `Proof ${proof} psig is below 1.5 × ${Math.round(meop)} psig: proof test the system to 1.5 × MEOP.` });
     }
   }

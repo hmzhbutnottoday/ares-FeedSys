@@ -25,6 +25,8 @@ export const ICONS: Record<string, (c: string, tx?: string) => string> = {
   venturi: () => `<path d="M0 24H6M42 24H48" stroke="${K}" stroke-width="2"/><path d="M6 12Q24 22 42 12M6 36Q24 26 42 36M6 12V36M42 12V36" fill="#fff" stroke="${K}" stroke-width="2"/>`,
   tube: () => `<path d="M0 24H48" stroke="${K}" stroke-width="4"/><path d="M8 18V30M40 18V30" stroke="${K}" stroke-width="2"/>`,
   hose: () => `<path d="M0 24C4 14 8 14 12 24S20 34 24 24S32 14 36 24S44 34 48 24" fill="none" stroke="${K}" stroke-width="2.5"/>`,
+  cross: () => `<path d="M0 24H48M24 0V48" stroke="${K}" stroke-width="2"/><circle cx="24" cy="24" r="3.5" fill="${K}"/>`,
+  muffler: () => `<path d="M0 24H14" stroke="${K}" stroke-width="2"/><rect x="14" y="16" width="22" height="16" rx="3" fill="#fff" stroke="${K}" stroke-width="2"/><path d="M18 20v8M22 20v8M26 20v8M30 20v8" stroke="${K}" stroke-width="1.2"/>`,
   tee: () => `<path d="M0 24H48M24 24V48" stroke="${K}" stroke-width="2"/><circle cx="24" cy="24" r="3.5" fill="${K}"/>`,
   elbow: () => `<path d="M0 24H18Q24 24 24 30V48" fill="none" stroke="${K}" stroke-width="2"/>`,
   cap: () => `<path d="M0 24H30" stroke="${K}" stroke-width="2"/><path d="M30 14V34H36V14Z" fill="${K}"/>`,
@@ -48,7 +50,7 @@ export function iconKey(p: AppPart): string {
     case "Sensor": return "sensor";
     case "Tube": return "tube";
     case "Hose": return "hose";
-    case "Fitting": return p.ports.length >= 3 ? "tee" : p.ports.length === 1 || /cap|plug/.test(nm) ? "cap" : /elbow|90/.test(nm) ? "elbow" : "union";
+    case "Fitting": return /muffler|silencer|breather/.test(nm) ? "muffler" : p.ports.length >= 4 ? "cross" : p.ports.length >= 3 ? "tee" : p.ports.length === 1 || /cap|plug/.test(nm) ? "cap" : /elbow|90/.test(nm) ? "elbow" : "union";
     case "Adapter": return "adapter";
     case "Venturi": return "venturi";
     case "Injector": return "injector";
@@ -73,6 +75,8 @@ const ANCH: Record<string, { in?: XY; out?: XY; extra: XY[] }> = {
   injector: { in: [0, 14], extra: [T, [0, 34]] },
   sensor: { in: Bm, extra: [L, R] },
   tee: { in: L, out: R, extra: [Bm] },
+  cross: { in: L, out: R, extra: [Bm, T] },
+  muffler: { in: L, extra: [] },
   elbow: { in: L, out: Bm, extra: [R] },
   cap: { in: L, extra: [R] },
   regulator: { in: L, out: R, extra: [Bm, [36, 48]] },

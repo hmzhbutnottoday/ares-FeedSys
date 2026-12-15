@@ -58,3 +58,46 @@ test("tube bends merge into one drop for that tube", () => {
   assert.equal(L.drops!.filter((d) => d.id === "t-v").length, 1);
   assert.match(L.drops![0].label, /^Tube: /);
 });
+
+import { linkCheck, sizeIn } from "../src/compat.ts";
+import { coldFlow } from "../src/coldflow.ts";
+test("tubing between two compression ports is a good joint; tube into an NPT port is not", () => {
+  const P = (std: string, size: string, gender: any) => ({ id: "p", name: "Port", std, size, gender });
+  const pa: any = part({ id: "a", name: "A", service: "press" }), pb: any = part({ id: "b", name: "B", service: "press" });
+  const b: any = { ox: "n2o", fuel: "ethanol", press: "gn2", meop: 100, sf: 1.5, parts: [], links: [] };
+  const t = { od: 0.25, wall: 0.035 };
+  assert.equal(linkCheck(pa, P("comp", "1/4", "female"), pb, P("comp", "1/4", "female"), b, t).flags[0].level, "ok");
+  assert.equal(linkCheck(pa, P("push", "1/4", "female"), pb, P("push", "1/4", "female"), b, t).flags[0].level, "ok");
+  assert.equal(linkCheck(pa, P("comp", "1/4", "female"), pb, P("npt", "1/4", "female"), b, t).flags[0].level, "bad");
+  assert.equal(linkCheck(pa, P("comp", "3/8", "female"), pb, P("comp", "1/4", "female"), b, t).flags[0].level, "bad");
+  assert.equal(sizeIn("-4"), 0.25);
+});
+test("an orifice is checked against the regulator downstream of it only", () => {
+  const b: any = { name: "t", ox: "n2o", fuel: "ethanol", press: "gn2", meop: 1000, sf: 1.5, parts: [
+    part({ id: "cyl", name: "N2", category: "Tank", service: "press", hyd: { P: 2640, Pmin: 1600 } }),
+    part({ id: "x", name: "Cross", category: "Fitting", service: "press" }),
+    part({ id: "ro1", name: "RO-1", category: "Orifice", service: "press", hyd: { d: 0.04 } }),
+    part({ id: "ro2", name: "RO-2", category: "Orifice", service: "press", hyd: { d: 0.016 } }),
+    part({ id: "r1", name: "R1", category: "Regulator", service: "press", hyd: { setP: 966, need: 29.2, feeds: "ox" } }),
+    part({ id: "r2", name: "R2", category: "Regulator", service: "press", hyd: { setP: 112, need: 1, feeds: "fuel" } }),
+  ], links: [ln("cyl", "x"), ln("x", "ro1"), ln("x", "ro2"), ln("ro1", "r1"), ln("ro2", "r2")] };
+  const f = coldFlow(b).flags;
+  assert.doesNotMatch(f.get("ro2")!.map((x) => x.level).join(), /bad/);
+  assert.doesNotMatch(f.get("ro1")!.map((x) => x.level).join(), /bad/);
+});
+
+test("valve body pressure does not reach the actuator port", () => {
+  const b: any = { name: "t", ox: "n2o", fuel: "ethanol", press: "gn2", meop: 1000, sf: 1.5, parts: [
+    part({ id: "cyl", name: "N2", category: "Tank", service: "press", hyd: { P: 2000 }, ports: [{ id: "o", name: "Out" }] }),
+    part({ id: "r", name: "R", category: "Regulator", service: "press", hyd: { setP: 900 }, ports: [{ id: "i", name: "In" }, { id: "o", name: "Out" }] }),
+    part({ id: "v", name: "V", category: "Valve", service: "press", ports: [{ id: "i", name: "Inlet" }, { id: "o", name: "Outlet" }, { id: "act", name: "Actuator port" }] }),
+    part({ id: "pc", name: "Push", category: "Adapter", service: "press", ports: [{ id: "t", name: "Thread" }] }),
+  ], links: [
+    { id: "1", a: { part: "cyl", port: "o" }, b: { part: "r", port: "i" } },
+    { id: "2", a: { part: "r", port: "o" }, b: { part: "v", port: "i" } },
+    { id: "3", a: { part: "v", port: "act" }, b: { part: "pc", port: "t" } },
+  ] };
+  const R = solveSystem(b);
+  assert.equal(R.parts.get("v")!.sIn, 900);
+  assert.equal(R.parts.get("pc")!.sIn, undefined);
+});

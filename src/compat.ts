@@ -19,6 +19,8 @@ export interface Tube { od?: number; wall?: number; material?: string; len?: num
 export interface Link { id: string; a: { part: string; port: string }; b: { part: string; port: string }; tube?: Tube }
 export interface Board {
   name: string; ox: string; fuel: string; press: string; meop: number; sf: number; meopBy?: Partial<Record<Service, number>>;
+  /** Highest static pressure each part sees, from the wiring (overrides the side MEOP). */
+  meopPart?: Map<string, number>;
   parts: Part[]; links: Link[];
 }
 export interface Flag { level: Level; msg: string }
@@ -48,17 +50,22 @@ export const STANDARDS: Record<string, { name: string; sizes: string[]; genders:
   cga580: { name: "CGA-580 cylinder connection (inert gas)", sizes: ["580"], genders: ["male", "female"],
     seal: "Nipple seats in the cylinder valve outlet",
     procedure: ["Check the cylinder is nitrogen, argon or helium: CGA-580 is for inert gases only.", "Inspect the nipple seat and the valve outlet for nicks and dirt; replace the nipple O-ring if it has one.", "No tape or sealant: the seat seals.", "Thread the nut on by hand, then snug with a wrench. Do not over-torque.", "Open the cylinder valve slowly, standing to the side, and leak check."] },
+  push: { name: "Push-to-connect (DOT air brake)", sizes: ["5/32", "1/4", "3/8", "1/2"], genders: ["female", "tube"],
+    seal: "O-ring and collet grip the tube",
+    procedure: ["Use plastic tube of the matching OD (e.g. SAE J844 nylon) only.", "Cut the tube square with a tube cutter; no burrs or flats.", "Push the tube in firmly until it bottoms past the O-ring.", "Tug test: pull back on the tube, it must not move.", "To release, push the collet in and pull the tube out. Leak check with snoop."] },
+  tbd: { name: "Not specified yet", sizes: ["?", "1/8", "1/4", "3/8", "1/2"], genders: ["female", "male", "tube"],
+    seal: "Port standard not entered yet", procedure: ["Enter this port's standard, size and gender from the datasheet."] },
   weld: { name: "Butt-weld tube end", sizes: ["1/8", "1/4", "3/8", "1/2", "3/4"], genders: ["weld"],
     seal: "Welded joint",
     procedure: ["Match tube OD and wall; same material family.", "TIG or orbital weld with argon back purge.", "Inspect (visual, dye penetrant) and proof test.", "Oxidizer service: clean the inside after welding."] },
 };
 
 export const MATERIALS: Record<string, string> = {
-  ss316: "316 stainless", ss304: "304 stainless", al6061: "6061 aluminum", brass: "Brass",
+  ss316: "316 stainless", ss304: "304 stainless", ss303: "303 stainless", al6061: "6061 aluminum", brass: "Brass",
   carbon: "Carbon steel", monel: "Monel", inconel: "Inconel", copper: "Copper", nylon: "Nylon / plastic",
 };
 export const SEALS: Record<string, string> = {
-  none: "None / metal", ptfe: "PTFE", pctfe: "PCTFE (Kel-F)", fkm: "FKM (Viton)", buna: "Buna-N (NBR)",
+  tbd: "Not entered", none: "None / metal", ptfe: "PTFE", pctfe: "PCTFE (Kel-F)", fkm: "FKM (Viton)", buna: "Buna-N (NBR)",
   epdm: "EPDM", ffkm: "FFKM (Kalrez)",
 };
 
@@ -93,8 +100,9 @@ export function partFlags(p: Part, b: Board, linked: Set<string>): Flag[] {
   const out: Flag[] = [];
   const fid = fluidFor(b, p.service);
   const fl = fid ? BOARD_FLUIDS[fid] : null;
-  const meop = b.meopBy?.[p.service] ?? b.meop, need = meop * b.sf;
-  const where = b.meopBy?.[p.service] !== undefined ? ` (${p.service} side)` : "";
+  const here = b.meopPart?.get(p.id);
+  const meop = here ?? b.meopBy?.[p.service] ?? b.meop, need = meop * b.sf;
+  const where = here !== undefined ? " (pressure it sees here)" : b.meopBy?.[p.service] !== undefined ? ` (${p.service} side)` : "";
   if (p.category !== "Tube" || p.pRating) {
     if (!p.pRating) out.push({ level: "warn", msg: "No pressure rating entered." });
     else if (p.pRating < meop) out.push({ level: "bad", msg: `Rated ${p.pRating} psi, below MEOP ${meop} psi${where}.` });
@@ -114,10 +122,29 @@ export function partFlags(p: Part, b: Board, linked: Set<string>): Flag[] {
 
 const THREADED = ["npt", "bspt", "bspp", "orb", "an", "sae45", "vcr"];
 
-export function linkCheck(pa: Part, a: Port, pb: Part, b: Port, board: Board): { flags: Flag[]; procedure: string[] } {
+/** Size of a port or tube in inches, from "1/4", "-4" or "6 mm". */
+export function sizeIn(s: string): number | undefined {
+  const m = s.match(/^(\d+)\/(\d+)$/); if (m) return +m[1] / +m[2];
+  const d = s.match(/^-(\d+)$/); if (d) return +d[1] / 16;
+  const mm = s.match(/^([\d.]+)\s*mm$/); if (mm) return +mm[1] / 25.4;
+  return isFinite(+s) ? +s : undefined;
+}
+/** Does this port take a bare tube end? Compression and push-to-connect ports (female) do, and male flare fittings take a flared tube. */
+export const takesTube = (p: Port) => ((p.std === "comp" || p.std === "push") && p.gender === "female") || ((p.std === "an" || p.std === "sae45") && p.gender === "male");
+
+export function linkCheck(pa: Part, a: Port, pb: Part, b: Port, board: Board, tube?: Tube): { flags: Flag[]; procedure: string[] } {
   const flags: Flag[] = [];
   const name = (s: string) => STANDARDS[s]?.name ?? s;
-  if (a.std !== b.std) {
+  if (a.std === "tbd" || b.std === "tbd") {
+    flags.push({ level: "warn", msg: `Port spec not entered yet on ${a.std === "tbd" ? pa.name : pb.name}: can't check this joint.` });
+  } else if (tube) {
+    // tubing between the two ports: each end is its own joint, port to tube
+    for (const [pp, pt] of [[pa, a], [pb, b]] as [Part, Port][]) {
+      if (!takesTube(pt)) flags.push({ level: "bad", msg: `${pp.name} ${pt.name} (${pt.size} ${name(pt.std)}, ${pt.gender}) doesn't take a tube end. Add a tube adapter, e.g. a male or female connector.` });
+      else if (tube.od && sizeIn(pt.size) !== undefined && Math.abs(sizeIn(pt.size)! - tube.od) > 0.01) flags.push({ level: "bad", msg: `${pp.name} ${pt.name} is ${pt.size} but the tube is ${tube.od} in OD.` });
+    }
+    if (a.std !== b.std && takesTube(a) && takesTube(b)) flags.push({ level: "warn", msg: `Tube ends are ${name(a.std)} and ${name(b.std)}: make sure the tube suits both (metal tube for compression, plastic for push-to-connect).` });
+  } else if (a.std !== b.std) {
     const pair = [a.std, b.std].sort().join("+");
     const why: Record<string, string> = {
       "an+sae45": "37° and 45° flares look alike but will not seal together.",
@@ -130,28 +157,28 @@ export function linkCheck(pa: Part, a: Port, pb: Part, b: Port, board: Board): {
     if (a.size !== b.size) flags.push({ level: "bad", msg: `Size mismatch: ${a.size} vs ${b.size}. Use a reducer or adapter.` });
     const g = [a.gender, b.gender].sort().join("+");
     const okPairs: Record<string, string[]> = {
-      an: ["female+male", "male+tube"], sae45: ["female+male", "male+tube"], comp: ["female+tube"], weld: ["weld+weld"],
+      an: ["female+male", "male+tube"], sae45: ["female+male", "male+tube"], comp: ["female+tube"], push: ["female+tube"], weld: ["weld+weld"],
     };
     const allowed = okPairs[a.std] ?? ["female+male"];
     if (!allowed.includes(g)) {
-      const hint = a.std === "comp" ? "A compression port takes a tube end." : a.std === "an" || a.std === "sae45" ? "A flare joint is male to female, or a flared tube (B-nut) onto a male fitting." : "Threads need one male and one female.";
+      const hint = a.std === "comp" || a.std === "push" ? "This port takes a tube end." : a.std === "an" || a.std === "sae45" ? "A flare joint is male to female, or a flared tube (B-nut) onto a male fitting." : "Threads need one male and one female.";
       flags.push({ level: "bad", msg: `${a.gender} to ${b.gender} will not connect. ${hint}` });
     }
   }
   // service and material across the joint
-  if (pa.service !== "none" && pb.service !== "none" && pa.service !== pb.service)
+  if (pa.service !== "none" && pb.service !== "none" && pa.service !== pb.service && !/actuat|pilot port|control port/i.test(a.name + " " + b.name))
     flags.push({ level: "warn", msg: `Joins ${pa.service} service to ${pb.service} service: check this is intended (e.g. a check valve between pressurant and propellant).` });
   const metals = [pa.material, pb.material];
   if (metals.includes("al6061") && metals.some((m) => ["ss316", "ss304", "brass", "copper", "monel", "inconel"].includes(m)))
     flags.push({ level: "warn", msg: `Galvanic couple: aluminum to ${MATERIALS[metals.find((m) => m !== "al6061")!]}. Fine dry; with moisture, isolate or inspect for corrosion.` });
 
-  const procedure = [...(STANDARDS[a.std]?.procedure ?? [])];
+  const procedure = [...(STANDARDS[tube && takesTube(b) && !takesTube(a) ? b.std : a.std]?.procedure ?? [])];
   const ox = [pa, pb].some((p) => BOARD_FLUIDS[fluidFor(board, p.service) ?? ""]?.oxidizer);
   if (ox) {
     if (a.std === "npt" || a.std === "bspt") procedure.splice(1, 1, "Oxidizer service: use O2-clean PTFE tape only. No pipe dope or hydrocarbon sealant.");
     procedure.push("Oxidizer service: clean both parts for oxygen service before assembly and bag them until installed.");
   }
-  if (!flags.some((f) => f.level === "bad") && !flags.length) flags.push({ level: "ok", msg: `${name(a.std)}, ${a.size}: compatible.` });
+  if (!flags.length) flags.push({ level: "ok", msg: tube ? `Tube ends: ${name(a.std)} and ${name(b.std)}, ${a.size}: compatible.` : `${name(a.std)}, ${a.size}: compatible.` });
   return { flags, procedure };
 }
 
@@ -168,7 +195,7 @@ export function checkBoard(b: Board) {
   for (const l of b.links) {
     const pa = byId.get(l.a.part), pb = byId.get(l.b.part);
     const a = pa?.ports.find((x) => x.id === l.a.port), bb = pb?.ports.find((x) => x.id === l.b.port);
-    if (pa && pb && a && bb) links.set(l.id, linkCheck(pa, a, pb, bb, b));
+    if (pa && pb && a && bb) links.set(l.id, linkCheck(pa, a, pb, bb, b, l.tube));
   }
   return { parts, links };
 }
