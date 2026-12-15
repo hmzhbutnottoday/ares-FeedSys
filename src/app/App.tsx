@@ -76,7 +76,10 @@ function Board() {
         const s = await d.doc("boards/main").get();
         clearTimeout(t);
         if (s.exists) {
-          const o = JSON.parse(s.data().board);
+          // a saved board can point at a board file shipped with the page ({ load: "boards/x.json" }); it is saved over on the next change
+          const dt = s.data(), file = typeof dt.load === "string" && /^[\w\-/]+\.json$/.test(dt.load) ? dt.load : null;
+          const o = file ? await fetch(file).then((r) => (r.ok ? r.json() : null)).catch(() => null) : JSON.parse(dt.board);
+          if (file && o) saveT.current = window.setTimeout(() => d.doc("boards/main").set({ board: JSON.stringify(o), at: Date.now() }), 1500);
           if (o && Array.isArray(o.parts)) { setB({ ...blank(), ...o }); setRev((r) => r + 1); setTab(o.parts.length ? "sel" : "add"); setTimeout(() => rf.fitView({ padding: 0.15 }), 80); }
           loaded.current = true; setCloud("Saved to your account automatically.");
         } else if (!s.metadata?.fromCache) { loaded.current = true; setCloud("Saved to your account automatically."); }
