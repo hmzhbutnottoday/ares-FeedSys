@@ -1,6 +1,7 @@
 // Board state helpers shared by the React app: part factories, checks and storage.
 import { checkBoard, worst, type Board, type Part, type Port, type Flag, type Level, type Gender, type Service } from "../compat.ts";
 import { coldFlow } from "../coldflow.ts";
+import { solveSystem, systemFlags, type SystemResult } from "../system.ts";
 import { CATALOG, REVIEW, type CatalogItem } from "./catalog.ts";
 
 export type Hyd = Record<string, number | string | undefined>;
@@ -19,7 +20,7 @@ export const newPart = (o: Partial<AppPart> = {}): AppPart => ({
 });
 export const fromCatalog = (c: CatalogItem): AppPart =>
   newPart({ name: c.name, category: c.category, material: c.material, seal: c.seal, pRating: c.pRating, tMin: c.tMin, tMax: c.tMax,
-    service: (c.service ?? "none") as Service, source: "catalog", ports: c.ports.map(([n, s, z, g]) => port(n, s, z, g)) });
+    service: (c.service ?? "none") as Service, source: "catalog", hyd: { ...(c.hyd ?? {}) }, ports: c.ports.map(([n, s, z, g]) => port(n, s, z, g)) });
 
 export const reviewed = (p: AppPart) => REVIEW.filter(([k]) => p.review?.[k]).length;
 
@@ -27,11 +28,13 @@ export interface Checks {
   parts: Map<string, Flag[]>;
   links: Map<string, { flags: Flag[]; procedure: string[] }>;
   cold: ReturnType<typeof coldFlow> | null;
+  sys: SystemResult | null;
+  meopBy: Partial<Record<Service, number>>;
 }
 
 /** Compatibility + cold-flow checks, with MEOP set per side of the system. */
 export function runChecks(B: AppBoard): Checks {
-  let cold: Checks["cold"] = null;
+  let cold: Checks["cold"] = null, sys: SystemResult | null = null;
   try { cold = coldFlow(B as Board); } catch (e) { console.error(e); }
   const meopBy: Partial<Record<Service, number>> = {};
   if (cold?.pFull) meopBy.press = cold.pFull;
@@ -39,9 +42,21 @@ export function runChecks(B: AppBoard): Checks {
     const v = (r.hyd!.lockup ?? r.hyd!.setP) as number | undefined, f = r.hyd!.feeds as string | undefined;
     if (v !== undefined && f) for (const k of (f === "both" ? ["ox", "fuel"] : [f]) as Service[]) meopBy[k] = Math.max(meopBy[k] ?? 0, v);
   }
-  const c = checkBoard({ ...(B as Board), meopBy });
-  if (cold) for (const [id, fl] of cold.flags) c.parts.set(id, [...(c.parts.get(id) ?? []), ...fl]);
-  return { ...c, cold };
+  const Bm = { ...(B as Board), meopBy };
+  // pressures from the wiring; tube ratings use the same per-side MEOP as the parts
+  try { sys = solveSystem(Bm); } catch (e) { console.error(e); }
+  const c = checkBoard(Bm);
+  const add = (id: string, fl: Flag[]) => c.parts.set(id, [...(c.parts.get(id) ?? []), ...fl]);
+  if (cold) for (const [id, fl] of cold.flags) add(id, fl);
+  if (sys) {
+    for (const [id, fl] of systemFlags(Bm, sys)) add(id, fl);
+    for (const [id, r] of sys.links) {
+      const j = c.links.get(id); if (!j || !r.flags.length) continue;
+      // a joint that's only "compatible" stays ok; tube flags add to it
+      c.links.set(id, { ...j, flags: [...j.flags, ...r.flags] });
+    }
+  }
+  return { ...c, cold, sys, meopBy };
 }
 export const levelOf = (f: Flag[] | undefined): Level => worst(f ?? []);
 export const COL: Record<Level, string> = { ok: "#3fb950", warn: "#f5a524", bad: "#e8251a" };

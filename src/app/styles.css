@@ -74,3 +74,46 @@ textarea.notes{font:inherit;min-height:60px}
 .track{display:block;background:var(--line);border-radius:3px;height:14px}
 .track span{display:block;height:100%;border-radius:3px}
 .v{text-align:end}
+/* v0.5: P&ID icon nodes on a white sheet */
+.canvas{background:#fff}
+.empty{color:#4d5660}.empty h2{color:#0b0d0f}
+.status{color:#4d5660}
+.ic-node{position:relative;width:76px;height:76px;color:#0b0d0f;font-family:Inter,sans-serif}
+.ic-node svg{display:block;overflow:visible}
+.ic-node.sel::before{content:"";position:absolute;inset:-6px;border:2px dashed #f5a524;border-radius:8px;pointer-events:none}
+.ic-node:hover::before{content:"";position:absolute;inset:-6px;border:2px solid rgba(245,165,36,.6);border-radius:8px;pointer-events:none}
+.ic-badge{position:absolute;right:-8px;top:-8px;width:18px;height:18px;border-radius:50%;color:#fff;font:700 12px/18px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.ic-done{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#1f8a3a;color:#fff;font:700 10px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.ic-name{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:170px;text-align:center;font-size:13px;line-height:1.2;pointer-events:none}
+.ic-name b{font-weight:600}.ic-name small{display:block;color:#a86a00}
+.canvas.names .ic-name{display:block}
+.ic-node .react-flow__handle{width:9px;height:9px;min-width:0;min-height:0;background:#fff;border:1.5px solid #0b0d0f;border-radius:50%;opacity:.0;transition:opacity .1s}
+.ic-node:hover .react-flow__handle,.ic-node.sel .react-flow__handle,.react-flow.connecting .react-flow__handle{opacity:1}
+.ic-node .react-flow__handle:hover{background:#f5a524;opacity:1}
+.react-flow__edge-path{stroke-linecap:butt}
+.eb{position:absolute;pointer-events:all;width:16px;height:16px;border-radius:50%;color:#fff;font:700 11px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;cursor:pointer}
+.react-flow__controls button{background:#fff;color:#0b0d0f;border-color:#c8d0d7}
+.react-flow__controls button svg{fill:#0b0d0f}
+.bar .tog{display:flex;flex-direction:row;align-items:center;gap:8px;color:#eef1f3;font-size:14px;font-weight:600;min-height:40px;background:#22282e;border:1px solid #4a535c;border-radius:6px;padding:4px 12px;cursor:pointer}
+.bar .tog input{width:20px;height:20px;min-height:0;accent-color:#e8251a;padding:0}
+/* hover card: Integrated spec sheet at a glance */
+.hc{position:fixed;z-index:50;max-height:min(80vh,640px);overflow:hidden;background:#0b0d0f;color:#eef1f3;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:13px;line-height:1.4;pointer-events:none}
+.hc h3{font:700 16px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 4px}
+.hc-k{color:#9aa4ad;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.hc .chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}
+.hc .chip{border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;background:#2a3036;color:#dfe4e8}
+.hc .chip.warn{background:#f5a524;color:#0b0d0f}
+.hc dl,.card dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:1px 12px;margin:0}
+.hc dl div,.card dl div{display:contents}
+.hc dt{color:#9aa4ad}.hc dd{margin:0}
+.card dt{color:var(--mute);font-size:14px}.card dd{margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+.hc .sec{color:#f5a524;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}
+.hc .f{display:flex;gap:6px}.hc .f i{font-style:normal;font-weight:700;width:3.2em;flex:none}
+.hc .bad i{color:#ff6a5f}.hc .warn i{color:#f5a524}.hc .ok i{color:#3fb950}
+.hc .more,.hc .note{color:#9aa4ad;font-size:12px;margin:0}
+.hc .rv{height:6px;background:#2a3036;border-radius:3px;margin-top:4px}.hc .rv span{display:block;height:100%;background:#3fb950;border-radius:3px}
+.sheet-h{display:flex;gap:12px;align-items:center}
+.sheet-h svg{flex:none;background:#fff;border-radius:8px;padding:2px}
+.sheet-h h2{font-size:20px;margin:2px 0}
+.tabs{flex-wrap:wrap}
+.tabs button{flex:1 1 auto;font-size:13.5px;padding:8px 6px}

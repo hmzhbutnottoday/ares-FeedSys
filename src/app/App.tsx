@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Controls, MiniMap, ConnectionMode, applyNodeChanges, useReactFlow,
-  type Node, type Edge, type NodeChange, type Connection, type IsValidConnection,
+  ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Controls, MiniMap, ConnectionMode, MarkerType, applyNodeChanges, useReactFlow,
+  type Node, type NodeChange, type Connection, type IsValidConnection,
 } from "@xyflow/react";
 import { BOARD_FLUIDS } from "../compat.ts";
 import PartNode, { type PartNodeType } from "./PartNode.tsx";
+import TubeEdge, { type TubeEdgeType } from "./TubeEdge.tsx";
+import { HoverCard } from "./Sheet.tsx";
+import { LINE } from "./icons.ts";
 import Panel, { type Tab } from "./Panel.tsx";
 import { blank, runChecks, levelOf, reviewed, loadLocal, saveLocal, use, uid, COL, type AppBoard, type AppPart, type Sel } from "./model.ts";
 
 const nodeTypes = { part: PartNode };
+const edgeTypes = { tube: TubeEdge };
+/** Line weight by tube size, after the P&ID reference: 1/4 dotted, 3/8 solid, 1/2 thick. */
+const WEIGHT: [number, number, string | undefined][] = [[0.2, 1.6, "2 3"], [0.3, 1.8, "3 3"], [0.45, 3, undefined], [0.7, 5, undefined], [99, 7, undefined]];
+const SIZE_IN: Record<string, number> = { "1/8": 0.125, "-2": 0.125, "3/16": 0.1875, "-3": 0.1875, "1/4": 0.25, "-4": 0.25, "3/8": 0.375, "-6": 0.375, "1/2": 0.5, "-8": 0.5, "3/4": 0.75, "-12": 0.75, "1": 1 };
+const weight = (od: number | undefined) => { const w = WEIGHT.find(([m]) => (od ?? 0.375) <= m)!; return { w: w[1], dash: w[2] }; };
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 function Board() {
@@ -17,6 +25,9 @@ function Board() {
   const [tab, setTab] = useState<Tab>(() => (B.parts.length ? "flags" : "add"));
   const [rev, setRev] = useState(0); // bumps when the board is replaced (undo, load) so uncontrolled inputs refresh
   const [msg, setMsg] = useState("");
+  const [names, setNames] = useState(() => { try { return localStorage.getItem("feedboard.names") !== "0"; } catch { return true; } });
+  const [hover, setHover] = useState<{ t: "part" | "link"; id: string; x: number; y: number } | null>(null);
+  const dragging = useRef(false);
   const [cloud, setCloud] = useState("Saved in this browser.");
   const hist = useRef<string[]>([]);
   const typing = useRef<number | null>(null);
@@ -42,7 +53,7 @@ function Board() {
     const el = document.querySelector(".canvas")!.getBoundingClientRect();
     const c = rf.screenToFlowPosition({ x: el.left + el.width / 2, y: el.top + el.height / 3 });
     const n = B.parts.length % 5;
-    if (!p.x && !p.y) { p.x = Math.round((c.x - 110 + n * 24) / 8) * 8; p.y = Math.round((c.y + n * 24) / 8) * 8; }
+    if (!p.x && !p.y) { p.x = Math.round((c.x - 38 + n * 32) / 8) * 8; p.y = Math.round((c.y + n * 24) / 8) * 8; }
     mutate((b) => { b.parts.push(p); }, true);
     select({ t: "part", id: p.id });
   }, [B.parts.length, mutate, rf, select]);
@@ -87,18 +98,22 @@ function Board() {
       }));
     });
   }, [B, C, sel]);
-  const edges = useMemo<Edge[]>(() => {
-    const pos = new Map(nodes.map((n) => [n.id, n.position.x]));
+  const edges = useMemo<TubeEdgeType[]>(() => {
+    const byId = new Map(B.parts.map((p) => [p.id, p]));
     return B.links.map((l) => {
-    const lv = levelOf(C.links.get(l.id)?.flags), on = sel?.t === "link" && sel.id === l.id;
-    const ax = pos.get(l.a.part) ?? 0, bx = pos.get(l.b.part) ?? 0, aRight = bx >= ax;
-    return { id: l.id, source: l.a.part, sourceHandle: l.a.port + (aRight ? ":r" : ":l"), target: l.b.part, targetHandle: l.b.port + (aRight ? ":l" : ":r"), selected: on, interactionWidth: 18,
-      style: { stroke: COL[lv], strokeWidth: on ? 6 : 3.5, strokeDasharray: lv === "bad" ? "8 5" : undefined } };
+      const lv = levelOf(C.links.get(l.id)?.flags), r = C.sys?.links.get(l.id);
+      // draw from the upstream end so the arrow shows the flow
+      const fwd = !r || r.up === l.a.part, s = fwd ? l.a : l.b, t = fwd ? l.b : l.a;
+      const side = r?.side ?? byId.get(l.a.part)?.service ?? "none", color = LINE[side] ?? LINE.none;
+      const port = byId.get(l.a.part)?.ports.find((q) => q.id === l.a.port);
+      const { w, dash } = weight(l.tube?.od ?? SIZE_IN[port?.size ?? ""]);
+      return { id: l.id, type: "tube", source: s.part, sourceHandle: s.port, target: t.part, targetHandle: t.port, selected: sel?.t === "link" && sel.id === l.id,
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }, data: { color, w, dash, level: lv, tube: !!l.tube } };
     });
-  }, [B.links, C, sel, nodes]);
+  }, [B, C, sel]);
 
   const onNodesChange = useCallback((ch: NodeChange[]) => setNodes((ns) => applyNodeChanges(ch.filter((c) => c.type !== "remove" && c.type !== "select"), ns)), []);
-  const pid = (h: string | null | undefined) => (h ?? "").replace(/:[lr]$/, "");
+  const pid = (h: string | null | undefined) => h ?? "";
   const used = (part: string, port: string) => B.links.some((l) => (l.a.part === part && l.a.port === port) || (l.b.part === part && l.b.port === port));
   const isValidConnection: IsValidConnection = (c) => c.source !== c.target && !used(c.source, pid(c.sourceHandle)) && !used(c.target, pid(c.targetHandle));
   const onConnect = (c: Connection) => {
@@ -137,26 +152,34 @@ function Board() {
         <label>Pressurant<select value={B.press} onChange={(e) => mutate((b) => { b.press = e.target.value; }, true)}>{fluids((k) => k.startsWith("g"))}</select></label>
         <label>Default MEOP (psi)<input key={"m" + rev} type="number" step="any" inputMode="decimal" defaultValue={B.meop} onChange={setNum("meop")} /></label>
         <label>Safety factor<input key={"s" + rev} type="number" step="any" inputMode="decimal" defaultValue={B.sf} onChange={setNum("sf")} /></label>
+        <label className="tog"><input type="checkbox" checked={names} onChange={(e) => { setNames(e.target.checked); try { localStorage.setItem("feedboard.names", e.target.checked ? "1" : "0"); } catch { /* ignore */ } }} />Show names</label>
         <button type="button" className="ghost sm" onClick={undo}>Undo</button>
       </header>
       <main>
-        <div className="canvas">
+        <div className={"canvas" + (names ? " names" : "")}>
           <ReactFlow
-            nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
-            onNodeDragStart={(_, n) => { hist.current.push(JSON.stringify(B)); select({ t: "part", id: n.id }); }}
-            onNodeDragStop={(_, __, dragged) => mutate((b) => { for (const n of dragged) { const p = b.parts.find((x) => x.id === n.id); if (p) { p.x = Math.round(n.position.x); p.y = Math.round(n.position.y); } } }, "skip")}
+            nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
+            onNodeMouseEnter={(e, n) => !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
+            onNodeMouseMove={(e, n) => !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
+            onNodeMouseLeave={() => setHover(null)}
+            onEdgeMouseEnter={(e, ed) => setHover({ t: "link", id: ed.id, x: e.clientX, y: e.clientY })}
+            onEdgeMouseMove={(e, ed) => setHover({ t: "link", id: ed.id, x: e.clientX, y: e.clientY })}
+            onEdgeMouseLeave={() => setHover(null)}
+            onNodeDragStart={(_, n) => { dragging.current = true; setHover(null); hist.current.push(JSON.stringify(B)); select({ t: "part", id: n.id }); }}
+            onNodeDragStop={(_, __, dragged) => (dragging.current = false, mutate((b) => { for (const n of dragged) { const p = b.parts.find((x) => x.id === n.id); if (p) { p.x = Math.round(n.position.x); p.y = Math.round(n.position.y); } } }, "skip"))}
             onNodeClick={(_, n) => select({ t: "part", id: n.id })} onEdgeClick={(_, e) => select({ t: "link", id: e.id })} onPaneClick={() => select(null)}
             onConnect={onConnect} isValidConnection={isValidConnection} connectionMode={ConnectionMode.Loose}
-            connectionLineStyle={{ stroke: "#fff", strokeWidth: 2.5, strokeDasharray: "6 4" }}
+            connectionLineStyle={{ stroke: "#0b0d0f", strokeWidth: 2, strokeDasharray: "6 4" }}
             snapToGrid snapGrid={[8, 8]} fitView fitViewOptions={{ padding: 0.15 }} minZoom={0.2} maxZoom={2.5}
-            deleteKeyCode={null} proOptions={{ hideAttribution: true }} colorMode="dark"
+            deleteKeyCode={null} proOptions={{ hideAttribution: true }} colorMode="light"
           >
-            <Background variant={BackgroundVariant.Lines} gap={24} color="#1d4275" bgColor="#0f2c52" />
-            <MiniMap pannable zoomable nodeColor={(n) => COL[(n.data as { level: keyof typeof COL }).level]} maskColor="rgba(8,20,40,.6)" style={{ background: "#0b1f3a" }} />
+            <Background variant={BackgroundVariant.Lines} gap={24} color="#e6ebf0" bgColor="#ffffff" />
+            <MiniMap pannable zoomable nodeColor={(n) => COL[(n.data as { level: keyof typeof COL }).level]} maskColor="rgba(11,13,15,.08)" style={{ background: "#f4f6f8" }} />
             <Controls showInteractive={false} />
           </ReactFlow>
-          {B.parts.length === 0 && <div className="empty"><h2>Start your feed system</h2><p>Add parts from the Add tab, then drag from one port dot to another to connect them.</p></div>}
+          {B.parts.length === 0 && <div className="empty"><h2>Start your feed system</h2><p>Add parts from the Add tab, then drag from one port dot to another to connect them. Hover any icon or line for its Integrated spec sheet.</p></div>}
           <span className="status" role="status">{msg}</span>
+          {hover && !dragging.current && <HoverCard B={B} C={C} {...hover} />}
         </div>
         <Panel B={B} C={C} sel={sel} tab={tab} rev={rev} cloud={cloud} setTab={setTab} select={select} mutate={mutate} place={place} load={load} status={status} />
       </main>

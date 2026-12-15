@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { STANDARDS, MATERIALS, SEALS, BOARD_FLUIDS, type Flag, type Gender, type Service } from "../compat.ts";
-import { HYD } from "../coldflow.ts";
+import { STANDARDS, MATERIALS, SEALS, BOARD_FLUIDS, type Flag, type Gender, type Service, type Tube } from "../compat.ts";
 import { CATS, CATALOG, REVIEW } from "./catalog.ts";
 import { reviewed, levelOf, fromCatalog, newPart, port, type AppBoard, type AppPart, type Checks, type Sel } from "./model.ts";
 import { aiLookup, nameFromUrl } from "./ai.ts";
+import { GENERAL, fieldsFor, partOutputs } from "./spec.ts";
+import { FieldInput, Dl, tubeOutputs, TUBE_OD, SVC } from "./Sheet.tsx";
+import { iconSvg, LINE } from "./icons.ts";
 
 export type Tab = "flags" | "add" | "sel" | "cold" | "file";
 type Mut = (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void;
@@ -20,7 +22,7 @@ const num = (s: string) => (s.trim() === "" ? undefined : isFinite(parseFloat(s)
 
 export default function Panel(props: Props) {
   const { tab, setTab } = props;
-  const tabs: [Tab, string][] = [["flags", "Red flags"], ["add", "Add"], ["sel", "Selected"], ["cold", "Cold flow"], ["file", "File"]];
+  const tabs: [Tab, string][] = [["flags", "Red flags"], ["add", "Add"], ["sel", "Integrated spec sheet"], ["cold", "Cold flow"], ["file", "File"]];
   return (
     <aside>
       <div className="tabs" role="tablist">
@@ -29,7 +31,7 @@ export default function Panel(props: Props) {
       <div className="pane">
         {tab === "flags" && <Flags {...props} />}
         {tab === "add" && <Add {...props} />}
-        {tab === "sel" && (props.sel?.t === "part" ? <PartEdit key={props.sel.id + ":" + props.rev} {...props} /> : props.sel?.t === "link" ? <LinkView {...props} /> : <p className="note">Select a part or a connection on the board to see and edit it here.</p>)}
+        {tab === "sel" && (props.sel?.t === "part" ? <PartEdit key={props.sel.id + ":" + props.rev} {...props} /> : props.sel?.t === "link" ? <LinkView key={props.sel.id + ":" + props.rev} {...props} /> : <p className="note">Integrated spec sheet: select a part or a line on the board to see its inputs, and the pressures and checks it gets from how it is wired.</p>)}
         {tab === "cold" && <Cold {...props} />}
         {tab === "file" && <File {...props} />}
       </div>
@@ -94,12 +96,18 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
   if (!p) return <p className="note">That part was removed.</p>;
   const set = (fn: (q: AppPart) => void) => mutate((b) => { const q = b.parts.find((x) => x.id === p.id); if (q) fn(q); });
   const safeUrl = /^https:\/\//.test(p.url ?? "") ? p.url : "";
-  const hyd = HYD[p.category];
+  const setH = (k: string) => (v: number | string | undefined) => set((q) => { q.hyd = { ...(q.hyd ?? {}) }; if (v === undefined) delete q.hyd[k]; else q.hyd[k] = v; });
+  const out = partOutputs(B, C.sys, p);
   return <>
-    <div className="card">
+    <div className="sheet-h"><svg viewBox="0 0 48 48" width="52" height="52" dangerouslySetInnerHTML={{ __html: iconSvg(p) }} />
+      <div><div className="note">Integrated spec sheet</div><h2>{p.name}</h2><div className="note">{p.category} · <span style={{ color: LINE[p.service], fontWeight: 600 }}>{SVC[p.service]}</span></div></div></div>
+    <div className="card"><h3>Outputs, from how it is wired</h3>
+      <Dl rows={out} />
+      <p className="note">Static: no flow, regulators at lock-up. Flowing: regulators at set point, liquid legs from the cold-flow solve. Change an input below and these update.</p></div>
+    <div className="card"><h3>General</h3>
       <label>Name<input defaultValue={p.name} onChange={(e) => set((q) => { q.name = e.target.value; })} /></label>
       <div className="grid2">
-        <label>Category<select value={p.category} onChange={(e) => set((q) => { q.category = e.target.value; })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Family<select value={p.category} onChange={(e) => set((q) => { q.category = e.target.value; })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label>Service<select value={p.service} onChange={(e) => set((q) => { q.service = e.target.value as Service; })}><Opts o={{ ox: "Oxidizer", fuel: "Fuel", press: "Pressurant", none: "Not set" }} /></select></label>
       </div>
       <label>Link{safeUrl && <> · <a href={safeUrl} target="_blank" rel="noopener">open</a></>}<input type="url" defaultValue={p.url} placeholder="https://…" onChange={(e) => set((q) => { q.url = e.target.value; })} /></label>
@@ -113,15 +121,12 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
         <label>Min °C<input type="number" step="any" defaultValue={p.tMin ?? ""} onChange={(e) => set((q) => { q.tMin = num(e.target.value) ?? null; })} /></label>
         <label>Max °C<input type="number" step="any" defaultValue={p.tMax ?? ""} onChange={(e) => set((q) => { q.tMax = num(e.target.value) ?? null; })} /></label>
       </div>
+      <div className="grid2">{GENERAL.map((f) => <FieldInput key={f.k} f={f} v={p.hyd?.[f.k]} set={setH(f.k)} />)}</div>
       <label>Notes<textarea className="notes" defaultValue={p.notes} onChange={(e) => set((q) => { q.notes = e.target.value; })} /></label>
     </div>
-    {hyd && <div className="card"><h3>Cold-flow values</h3><div className="grid2">
-      {hyd.map(([k, lab]) => <label key={k}>{lab}<input type="number" step="any" inputMode="decimal" defaultValue={(p.hyd?.[k] as number | undefined) ?? ""}
-        onChange={(e) => set((q) => { q.hyd = { ...(q.hyd ?? {}) }; const v = num(e.target.value); if (v === undefined) delete q.hyd[k]; else q.hyd[k] = v; })} /></label>)}
-      {p.category === "Regulator" && <label>Feeds tank<select value={(p.hyd?.feeds as string) ?? ""} onChange={(e) => set((q) => { q.hyd = { ...(q.hyd ?? {}), feeds: e.target.value || undefined }; })}>
-        <Opts o={{ "": "Not set", ox: "Oxidizer tank", fuel: "Fuel tank", both: "Both tanks" }} /></select></label>}
-    </div>
-      <p className="note">{p.category === "Regulator" ? "Inlet rating comes from the Rating field above." : p.category === "Tank" ? "Pressurant bottle: pressure when full and at swap. Run tank: leave blank if a regulator sets it." : "Used by the Cold flow tab."}</p></div>}
+    <div className="card"><h3>Inputs: {p.category}</h3>
+      <div className="grid2">{fieldsFor(p.category).map((f) => <FieldInput key={f.k} f={f} v={p.hyd?.[f.k]} set={setH(f.k)} />)}</div>
+      <p className="note">{p.category === "Regulator" ? "Inlet rating comes from the Rating field above." : p.category === "Tank" ? "Pressurant bottle: pressure when full and at swap. Run tank: leave pressure blank if a regulator sets it." : "Values marked with a unit feed the cold-flow and pressure checks. Leave blank what you don't know."}</p></div>
     <div className="card"><h3>Checks</h3>{(C.parts.get(p.id) ?? []).length ? C.parts.get(p.id)!.map((f, i) => <FlagRow key={i} f={f} />) : <FlagRow f={{ level: "ok", msg: "No issues found." }} />}</div>
     <div className="card"><h3>Your review ({reviewed(p)} of {REVIEW.length})</h3>
       {REVIEW.map(([k, t]) => <label key={k} className="chk"><input type="checkbox" checked={!!p.review?.[k]} onChange={(e) => set((q) => { q.review = { ...(q.review ?? {}), [k]: e.target.checked }; })} />{t}</label>)}</div>
@@ -148,14 +153,39 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
 function LinkView({ B, C, sel, mutate, select }: Props) {
   const l = B.links.find((x) => x.id === sel!.id);
   if (!l) return <p className="note">That connection was removed.</p>;
-  const pa = B.parts.find((x) => x.id === l.a.part)!, pb = B.parts.find((x) => x.id === l.b.part)!;
-  const a = pa.ports.find((x) => x.id === l.a.port)!, b = pb.ports.find((x) => x.id === l.b.port)!;
-  const r = C.links.get(l.id) ?? { flags: [], procedure: [] };
-  const side = (p: AppPart, pt: typeof a) => <div><b>{p.name}</b><div className="note">{pt.name}: {pt.size} {STANDARDS[pt.std]?.name ?? pt.std}, {pt.gender}</div></div>;
+  const r = C.sys?.links.get(l.id);
+  const upId = r?.up ?? l.a.part, upEnd = l.a.part === upId ? l.a : l.b, dnEnd = l.a.part === upId ? l.b : l.a;
+  const pa = B.parts.find((x) => x.id === upEnd.part)!, pb = B.parts.find((x) => x.id === dnEnd.part)!;
+  const a = pa.ports.find((x) => x.id === upEnd.port)!, b = pb.ports.find((x) => x.id === dnEnd.port)!;
+  const j = C.links.get(l.id) ?? { flags: [], procedure: [] };
+  const setT = (fn: (t: Tube) => void) => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) { q.tube = { ...(q.tube ?? {}) }; fn(q.tube); } });
+  const nT = (k: "od" | "wall" | "len" | "bends" | "bendR" | "rough") => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setT((t) => { const v = num(e.target.value); if (v === undefined) delete t[k]; else t[k] = v; });
+  const side = (p: AppPart, pt: typeof a, w: string) => <div><span className="note">{w}</span> <b>{p.name}</b><div className="note">{pt.name}: {pt.size} {STANDARDS[pt.std]?.name ?? pt.std}, {pt.gender}</div></div>;
+  const t = l.tube;
   return <>
-    <div className="card"><h3>Connection</h3>{side(pa, a)}{side(pb, b)}</div>
-    <div className="card"><h3>Verdict</h3>{r.flags.map((f, i) => <FlagRow key={i} f={f} />)}</div>
-    {levelOf(r.flags) !== "bad" && <div className="card"><h3>How to make this joint</h3><p className="note">{STANDARDS[a.std]?.seal}</p><ol className="proc">{r.procedure.map((s, i) => <li key={i}>{s}</li>)}</ol></div>}
+    <div className="sheet-h"><div><div className="note">Integrated spec sheet · {t ? "tubing" : "joint"}</div><h2>{pa.name} → {pb.name}</h2>
+      {r && <div className="note"><span style={{ color: LINE[r.side], fontWeight: 600 }}>{SVC[r.side]}</span> line. Flow direction comes from the pressure source.</div>}</div></div>
+    <div className="card"><h3>Outputs, from how it is wired</h3><Dl rows={tubeOutputs(C, l)} /></div>
+    <div className="card"><h3>Ends</h3>{side(pa, a, "From")}{side(pb, b, "To")}</div>
+    <div className="card"><h3>Inputs: tubing</h3>
+      <div className="row" role="radiogroup" aria-label="Connection type">
+        <label className="chk"><input type="radio" name={"tt" + l.id} checked={!t} onChange={() => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) delete q.tube; }, true)} />Direct joint</label>
+        <label className="chk"><input type="radio" name={"tt" + l.id} checked={!!t} onChange={() => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) q.tube = { od: 0.25, wall: 0.035, material: "ss316" }; }, true)} />Tubing between the ends</label>
+      </div>
+      {t && <><div className="grid2">
+        <label>Outer diameter<select value={String(t.od ?? "")} onChange={nT("od")}><option value="">Not set</option>{Object.entries(TUBE_OD).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label>Wall (in)<input type="number" step="any" inputMode="decimal" defaultValue={t.wall ?? ""} onChange={nT("wall")} /></label>
+        <label>Material<select value={t.material ?? "ss316"} onChange={(e) => setT((x) => { x.material = e.target.value; })}><Opts o={MATERIALS} /></select></label>
+        <label>Length (ft)<input type="number" step="any" inputMode="decimal" defaultValue={t.len ?? ""} onChange={nT("len")} /></label>
+        <label>Bends<input type="number" step="1" inputMode="numeric" defaultValue={t.bends ?? ""} onChange={nT("bends")} /></label>
+        <label>Bend radius (in)<input type="number" step="any" inputMode="decimal" defaultValue={t.bendR ?? ""} onChange={nT("bendR")} /></label>
+        <label>Roughness (µm)<input type="number" step="any" inputMode="decimal" defaultValue={t.rough ?? ""} placeholder="1.5 drawn tube" onChange={nT("rough")} /></label>
+        <label>End fittings<input defaultValue={t.ends ?? ""} placeholder="e.g. Swagelok nut + ferrules" onChange={(e) => setT((x) => { x.ends = e.target.value || undefined; })} /></label>
+      </div><p className="note">Common sizes: 1/4 × 0.035 and 3/8 × 0.035 or 0.049 seamless 316. Bends add K 0.3 each to the pressure drop.</p></>}
+      {!t && <p className="note">A direct joint is two fittings threaded or made up together with no tubing in between.</p>}
+    </div>
+    <div className="card"><h3>Checks</h3>{j.flags.map((f, i) => <FlagRow key={i} f={f} />)}</div>
+    {levelOf(j.flags) !== "bad" && <div className="card"><h3>How to make this joint</h3><p className="note">{STANDARDS[a.std]?.seal}</p><ol className="proc">{j.procedure.map((s, i) => <li key={i}>{s}</li>)}</ol></div>}
     <button type="button" className="ghost" onClick={() => { mutate((bb) => { bb.links = bb.links.filter((x) => x.id !== l.id); }, true); select(null); }}>Delete connection</button>
   </>;
 }

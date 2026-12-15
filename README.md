@@ -10,8 +10,9 @@ The board is a React app built on [React Flow](https://reactflow.dev) (`@xyflow/
 | --- | --- |
 | `src/physics.ts` | Fluids, pressure drop, orifice and venturi equations (SI units) |
 | `src/compat.ts` | Part and port model, connection compatibility checks, red flags |
-| `src/coldflow.ts` | Cold-flow mode: gas Cv, choked orifice, N2 demand, liquid legs |
-| `src/app/` | React board: `App.tsx` (canvas, state, undo, saving), `PartNode.tsx` (node with port handles), `Panel.tsx` (flags, add, part editor, cold flow, file), `ai.ts` (spec lookup from a link) |
+| `src/coldflow.ts` | Cold-flow mode: gas Cv, choked orifice, N2 demand, liquid legs (tubes included) |
+| `src/system.ts` | System solver: static and flowing pressure at every part and tube from the wiring, tube ratings (Barlow), sensor and relief checks |
+| `src/app/` | React board: `App.tsx` (canvas, state, undo, saving), `PartNode.tsx` (P&ID icon node with port handles), `icons.ts` (icon set and port placement), `TubeEdge.tsx` (right-angle tube line with flow arrow), `spec.ts` (Integrated spec sheet inputs per family and computed outputs), `Sheet.tsx` (hover card), `Panel.tsx` (flags, add, Integrated spec sheet, cold flow, file), `ai.ts` (spec lookup from a link) |
 | `index.html`, `vite.config.ts` | Vite entry and config (single-file output in `dist/app/`) |
 | `web/board.html` | Previous plain-JS board, kept until the React board replaces it everywhere |
 | `web/template.html` | Pressure budget page template |

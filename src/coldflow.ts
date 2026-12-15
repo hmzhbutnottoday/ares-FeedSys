@@ -1,7 +1,7 @@
 // Cold-flow mode: gas-side regulator/orifice sizing and liquid legs along the wired path.
 // Board units: psig, inches, feet, scfm (70 F standard). Physics core is SI.
 import { FLUIDS, solveMdot, analyzeChain, PSI, type Component } from "./physics.ts";
-import { type Board, type Part, type Flag } from "./compat.ts";
+import { type Board, type Part, type Flag, type Link } from "./compat.ts";
 
 export const PATM = 14.696;
 export const N2_CONST = 22.67, GG_N2 = 0.967, T1_R = 530;
@@ -28,7 +28,7 @@ export const HYD: Record<string, [string, string][]> = {
   Regulator: [["setP", "Set, flowing (psig)"], ["lockup", "Lock-up (psig)"], ["outMax", "Outlet range top (psig)"], ["Cv", "Cv"], ["flow", "Rated flow (scfm)"], ["need", "Needed flow if legs unsolved (scfm)"]],
   Orifice: [["d", "Bore (in)"]],
   "Relief / burst": [["setP", "Set pressure (psig)"], ["cap", "Relief capacity (scfm)"]],
-  Valve: [["Cv", "Cv"]], "Check valve": [["Cv", "Cv"]],
+  Valve: [["Cv", "Cv"]], "Check valve": [["Cv", "Cv"]], Filter: [["Cv", "Cv"]], "Quick disconnect": [["Cv", "Cv"]],
   Tube: [["id", "Inner diameter (in)"], ["len", "Length (ft)"]], Hose: [["id", "Inner diameter (in)"], ["len", "Length (ft)"]],
   Fitting: [["K", "K factor"]], Adapter: [["K", "K factor"]],
   Venturi: [["d", "Throat (in)"], ["Cd", "Cd"]],
@@ -36,30 +36,37 @@ export const HYD: Record<string, [string, string][]> = {
 };
 const h = (p: Part, k: string): number | undefined => { const v = (p as any).hyd?.[k]; return typeof v === "number" && isFinite(v) ? v : undefined; };
 
-/** Shortest chain of parts between two parts, through links. */
-export function path(b: Board, from: string, to: string): Part[] | null {
-  const adj = new Map<string, string[]>();
+/** Shortest chain of parts between two parts, through links, with the link used for each step. */
+export function route(b: Board, from: string, to: string): { parts: Part[]; links: Link[] } | null {
+  const adj = new Map<string, [string, Link][]>();
   for (const l of b.links) {
-    adj.set(l.a.part, [...(adj.get(l.a.part) ?? []), l.b.part]);
-    adj.set(l.b.part, [...(adj.get(l.b.part) ?? []), l.a.part]);
+    adj.set(l.a.part, [...(adj.get(l.a.part) ?? []), [l.b.part, l]]);
+    adj.set(l.b.part, [...(adj.get(l.b.part) ?? []), [l.a.part, l]]);
   }
-  const prev = new Map<string, string>([[from, ""]]), q = [from];
+  const prev = new Map<string, [string, Link | null]>([[from, ["", null]]]), q = [from];
   while (q.length) {
     const c = q.shift()!;
     if (c === to) break;
-    for (const n of adj.get(c) ?? []) if (!prev.has(n)) { prev.set(n, c); q.push(n); }
+    for (const [n, l] of adj.get(c) ?? []) if (!prev.has(n)) { prev.set(n, [c, l]); q.push(n); }
   }
   if (!prev.has(to)) return null;
-  const ids: string[] = []; for (let c = to; c; c = prev.get(c)!) ids.unshift(c);
+  const ids: string[] = [], links: Link[] = [];
+  for (let c = to; c; c = prev.get(c)![0]) { ids.unshift(c); const l = prev.get(c)![1]; if (l) links.unshift(l); }
   const byId = new Map(b.parts.map((p) => [p.id, p]));
-  return ids.map((i) => byId.get(i)!);
+  return { parts: ids.map((i) => byId.get(i)!), links };
 }
+/** Shortest chain of parts between two parts, through links. */
+export function path(b: Board, from: string, to: string): Part[] | null {
+  return route(b, from, to)?.parts ?? null;
+}
+/** Tube inner diameter in inches, or undefined if OD or wall is missing. */
+export const tubeId = (l: Link) => (l.tube?.od && l.tube?.wall !== undefined ? l.tube.od - 2 * l.tube.wall : undefined);
 
 export interface Leg {
   service: "ox" | "fuel"; ok: boolean; why?: string;
   tank?: Part; injector?: Part; regulator?: Part;
   pTank?: number; mdot?: number; perPsi?: number; scfm?: number;
-  drops?: { label: string; dpPsi: number }[]; skipped?: string[];
+  drops?: { id: string; kind: "part" | "tube"; label: string; dpPsi: number; pIn: number; pOut: number; vFts?: number }[]; skipped?: string[];
 }
 
 export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
@@ -73,26 +80,51 @@ export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
   if (!inj) return { ...L, why: `Add an Injector part with ${service} service.` };
   const pTank = reg ? h(reg, "setP") : h(tank, "P");
   if (pTank === undefined) return { ...L, why: `Enter the set pressure on the regulator that feeds the ${service} tank (or the tank pressure).` };
-  const chain = path(b, tank.id, inj.id);
-  if (!chain) return { ...L, pTank, why: "The tank and injector are not connected on the board yet." };
+  const r = route(b, tank.id, inj.id);
+  if (!r) return { ...L, pTank, why: "The tank and injector are not connected on the board yet." };
   const comps: Component[] = [], skipped: string[] = [];
-  for (const p of chain.slice(1)) {
-    const lab = p.name;
+  const names = new Map<string, [string, "part" | "tube"]>();
+  const byId = new Map(b.parts.map((p) => [p.id, p]));
+  r.parts.slice(1).forEach((p, i) => {
+    // the tube that leads into this part
+    const l = r.links[i], id = tubeId(l), len = l.tube?.len;
+    const tlab = `Tube: ${byId.get(r.parts[i].id)?.name} → ${p.name}`;
+    names.set("tube:" + l.id, [tlab, "tube"]);
+    if (id && id > 0 && len) {
+      comps.push({ kind: "line", label: "tube:" + l.id, d: id * 0.0254, L: len * 0.3048, roughness: (l.tube?.rough ?? 1.5) * 1e-6 });
+      if (l.tube?.bends) comps.push({ kind: "fitting", label: "tube:" + l.id + ":bends", d: id * 0.0254, K: 0.3 * l.tube.bends });
+    } else if (l.tube) skipped.push(tlab);
+    const lab = p.id; names.set(lab, [p.name, "part"]);
     switch (p.category) {
-      case "Tube": case "Hose": { const id = h(p, "id"), len = h(p, "len"); if (id && len) comps.push({ kind: "line", label: lab, d: id * 0.0254, L: len * 0.3048 }); else skipped.push(lab); break; }
-      case "Valve": case "Check valve": { const cv = h(p, "Cv"); if (cv) comps.push({ kind: "valve", label: lab, Cv: cv }); else skipped.push(lab); break; }
-      case "Fitting": case "Adapter": { const K = h(p, "K"); if (K) comps.push({ kind: "fitting", label: lab, d: 0.18 * 0.0254, K }); break; }
-      case "Venturi": { const d = h(p, "d"); if (d) comps.push({ kind: "venturi", label: lab, dThroat: d * 0.0254, Cd: h(p, "Cd") ?? 0.95 }); else skipped.push(lab); break; }
-      case "Orifice": { const d = h(p, "d"); if (d) comps.push({ kind: "orifice", label: lab, d: d * 0.0254, Cd: 0.62 }); else skipped.push(lab); break; }
-      case "Injector": { const d = h(p, "d"), n = h(p, "n"); if (d && n) comps.push({ kind: "orifice", label: lab, d: d * 0.0254, n, Cd: h(p, "Cd") ?? 0.7 }); else return { ...L, pTank, why: "Enter the injector's hole count and diameter." }; break; }
+      case "Tube": case "Hose": { const id = h(p, "id"), len = h(p, "len"); if (id && len) comps.push({ kind: "line", label: lab, d: id * 0.0254, L: len * 0.3048 }); else skipped.push(p.name); break; }
+      case "Valve": case "Check valve": case "Filter": case "Quick disconnect": { const cv = h(p, "Cv"); if (cv) comps.push({ kind: "valve", label: lab, Cv: cv }); else skipped.push(p.name); break; }
+      case "Fitting": case "Adapter": { const K = h(p, "K"), cv = h(p, "Cv"); if (K) comps.push({ kind: "fitting", label: lab, d: 0.18 * 0.0254, K }); else if (cv) comps.push({ kind: "valve", label: lab, Cv: cv }); break; }
+      case "Venturi": { const d = h(p, "d"); if (d) comps.push({ kind: "venturi", label: lab, dThroat: d * 0.0254, Cd: h(p, "Cd") ?? 0.95 }); else skipped.push(p.name); break; }
+      case "Orifice": { const d = h(p, "d"); if (d) comps.push({ kind: "orifice", label: lab, d: d * 0.0254, Cd: h(p, "Cd") ?? 0.62 }); else skipped.push(p.name); break; }
+      case "Injector": { const d = h(p, "d"), n = h(p, "n"); if (d && n) comps.push({ kind: "orifice", label: lab, d: d * 0.0254, n, Cd: h(p, "Cd") ?? 0.7 }); else return; break; }
+      case "Tank": case "Regulator": case "Relief / burst": case "Sensor": break;
+      default: { const cv = h(p, "Cv"); if (cv) comps.push({ kind: "valve", label: lab, Cv: cv }); }
     }
-  }
-  const pUp = (pTank + PATM) * PSI, pBack = ((b as any).pBack ?? 0 + 0) * PSI + PATM * PSI;
+  });
+  const injHoles = h(inj, "d") && h(inj, "n");
+  if (!injHoles) return { ...L, pTank, why: "Enter the injector's hole count and diameter." };
+  const pUp = (pTank + PATM) * PSI, pBack = (((b as any).pBack ?? 0) + PATM) * PSI;
   const mdot = solveMdot(comps, f, pUp, pBack);
   const m2 = solveMdot(comps, f, pUp + PSI, pBack);
   const a = analyzeChain(comps, f, mdot, pBack);
-  return { ...L, ok: true, pTank, mdot, perPsi: mdot > 0 ? (m2 - mdot) / mdot : 0, scfm: requiredGasScfm(mdot, f.rho, pTank),
-    drops: a.drops.map((d) => ({ label: d.label, dpPsi: d.dp / PSI })), skipped };
+  // merge bend losses into their tube
+  const drops: NonNullable<Leg["drops"]> = [];
+  let lastKey = "";
+  for (const d of a.drops) {
+    const key = d.label.replace(/:bends$/, "");
+    const last = drops[drops.length - 1];
+    const g = (pa: number) => pa / PSI - PATM;
+    if (last && lastKey === key) { last.dpPsi += d.dp / PSI; last.pOut = g(d.pOut); continue; }
+    lastKey = key;
+    const [label, kind] = names.get(key) ?? [key, "part"];
+    drops.push({ id: key.replace(/^tube:/, ""), kind, label, dpPsi: d.dp / PSI, pIn: g(d.pIn), pOut: g(d.pOut), vFts: d.velocity !== undefined ? d.velocity / 0.3048 : undefined });
+  }
+  return { ...L, ok: true, pTank, mdot, perPsi: mdot > 0 ? (m2 - mdot) / mdot : 0, scfm: requiredGasScfm(mdot, f.rho, pTank), drops, skipped };
 }
 
 /** Cold-flow flags per part id, plus leg results. */

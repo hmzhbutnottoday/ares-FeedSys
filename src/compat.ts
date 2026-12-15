@@ -13,7 +13,10 @@ export interface Part {
   service: Service; ports: Port[]; notes?: string; source?: "manual" | "catalog" | "ai";
   x: number; y: number;
 }
-export interface Link { id: string; a: { part: string; port: string }; b: { part: string; port: string } }
+/** A tube between two ports. Sizes in inches, length in feet, roughness in micrometres. */
+export interface Tube { od?: number; wall?: number; material?: string; len?: number; bends?: number; bendR?: number; rough?: number; ends?: string }
+/** A connection: a joint at each end plus the tube between them. Flow runs from a to b. */
+export interface Link { id: string; a: { part: string; port: string }; b: { part: string; port: string }; tube?: Tube }
 export interface Board {
   name: string; ox: string; fuel: string; press: string; meop: number; sf: number; meopBy?: Partial<Record<Service, number>>;
   parts: Part[]; links: Link[];
@@ -66,8 +69,8 @@ export const BOARD_FLUIDS: Record<string, { name: string; tC: number; oxidizer?:
 };
 
 // [level, note]; missing = ok.
-type Tab = Record<string, Record<string, [Level, string]>>;
-const MAT: Tab = {
+export type Tab = Record<string, Record<string, [Level, string]>>;
+export const MAT: Tab = {
   lox: { carbon: ["bad", "Carbon steel goes brittle at LOX temperature."], nylon: ["bad", "Plastics are an ignition risk in LOX."],
          al6061: ["warn", "Aluminum is used in LOX but is easier to ignite by particle impact at high velocity."] },
   n2o: { nylon: ["warn", "Check plastic is rated for N2O."], carbon: ["warn", "Carbon steel: watch for moisture corrosion."] },
