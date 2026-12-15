@@ -1,36 +1,38 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { STANDARDS, type Level } from "../compat.ts";
 import { COL, type AppPart } from "./model.ts";
 import { REVIEW } from "./catalog.ts";
+import { iconSvg, anchors, sideOf, portRoles } from "./icons.ts";
 
-export type PartNodeData = { part: AppPart; level: Level; reviewed: number };
+export type PartNodeData = { part: AppPart; level: Level; reviewed: number; linked: string[] };
 export type PartNodeType = Node<PartNodeData, "part">;
 
-export const HEAD = 48, ROW = 26;
-const SVC: Record<string, [string, string]> = { ox: ["OX", "#1f56b3"], fuel: ["FUEL", "#9a4d00"], press: ["PRESS", "#4d5660"], none: ["", ""] };
+export const SIZE = 76; // on-board icon size in px; icons are drawn in a 48 box
+const k = SIZE / 48;
+const POS = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom };
 
 function PartNode({ data, selected }: NodeProps<PartNodeType>) {
-  const p = data.part, [svc, svcCol] = SVC[p.service] ?? SVC.none;
+  const p = data.part;
+  const svg = useMemo(() => iconSvg(p), [p]);
+  const at = useMemo(() => anchors(p), [p]);
+  const roles = useMemo(() => portRoles(p), [p]);
+  const done = data.reviewed === REVIEW.length;
   return (
-    <div className={"pn" + (selected ? " sel" : "")} style={{ borderColor: selected ? "#fff" : COL[data.level] }}>
-      <div className="pn-h">
-        <div className="pn-name" title={p.name}>{p.name}</div>
-        <div className="pn-sub">
-          {p.category}{p.pRating ? ` · ${p.pRating} psi` : ""}{p.source === "ai" ? " · AI, verify" : ""}
-          {data.reviewed === REVIEW.length ? " · reviewed" : ""}
-        </div>
-        {svc && <span className="pn-svc" style={{ color: svcCol }}>{svc}</span>}
-        {data.level !== "ok" && <span className="pn-dot" style={{ background: COL[data.level] }} />}
-      </div>
-      {p.ports.map((pt, i) => (
-        <div key={pt.id} className="pn-port">
-          <span>{pt.name} · {pt.size} {(STANDARDS[pt.std]?.name ?? pt.std).split(" ")[0]} {pt.gender[0].toUpperCase()}</span>
-          {/* Each port has a dot on both sides; links attach to whichever side faces the other part. */}
-          <Handle id={pt.id + ":l"} type="source" position={Position.Left} style={{ top: HEAD + i * ROW + ROW / 2 }} />
-          <Handle id={pt.id + ":r"} type="source" position={Position.Right} style={{ top: HEAD + i * ROW + ROW / 2 }} />
-        </div>
-      ))}
+    <div className={"ic-node" + (selected ? " sel" : "")} aria-label={p.name}>
+      <svg viewBox="0 0 48 48" width={SIZE} height={SIZE} dangerouslySetInnerHTML={{ __html: svg }} />
+      {data.level !== "ok" && <span className="ic-badge" style={{ background: COL[data.level] }}>!</span>}
+      {done && <span className="ic-done" title="Reviewed">✓</span>}
+      <div className="ic-name"><b>{p.name}</b>{p.source === "ai" && <small>AI, verify</small>}</div>
+      {p.ports.map((pt) => {
+        const q = at.get(pt.id) ?? [0, 24], s = sideOf(q), role = roles.get(pt.id) ?? "any";
+        // Simulink-style port mark: an arrow into the block for an inlet, out of it for an outlet
+        const ang = role === "any" ? 0 : ({ left: 0, right: 180, top: 90, bottom: 270 }[s] + (role === "out" ? 180 : 0)) % 360;
+        const open = !data.linked.includes(pt.id);
+        return <Handle key={pt.id} id={pt.id} type="source" position={POS[s]} className={`pm ${role}${open ? " open" : ""}`}
+          title={`${role === "in" ? "Inlet" : role === "out" ? "Outlet" : "Port"} ${pt.name}: ${pt.size} ${(STANDARDS[pt.std]?.name ?? pt.std).split(" (")[0]} ${pt.gender}${open ? " (open)" : ""}`}
+          style={{ left: q[0] * k, top: q[1] * k, right: "auto", bottom: "auto", transform: `translate(-50%,-50%) rotate(${ang}deg)` }} />;
+      })}
     </div>
   );
 }
