@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { BOARD_FLUIDS, type Flag } from "../compat.ts";
 import { REVIEW } from "./catalog.ts";
-import { reviewed, levelOf, type AppBoard, type Checks, type Sel } from "./model.ts";
+import { reviewed, levelOf, type AppBoard, type AppPart, type Checks, type Sel } from "./model.ts";
+import { fieldOf, focusField } from "./Review.tsx";
 
 export const docSlug = (n: string) => (n || "main").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "main";
 
@@ -58,7 +59,7 @@ const TB = ({ n, label, on, big, cls, ph, say }: Btn & { say: (s: string) => voi
 
 export interface StripProps {
   B: AppBoard; mutate: (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void; undo: () => void;
-  names: boolean; setNames: (v: boolean) => void; say: (s: string) => void; openLibrary: () => void; fit: () => void; rev: number;
+  names: boolean; setNames: (v: boolean) => void; say: (s: string) => void; openLibrary: () => void; fit: () => void; rev: number; fullScreen: () => void;
 }
 export function Toolstrip(p: StripProps) {
   const [tab, setTab] = useState("HOME");
@@ -83,6 +84,7 @@ export function Toolstrip(p: StripProps) {
         </Group>
         <Group title="REVIEW"><TB n="review" label="Review" big say={say} /></Group>
         <Group title="SIMULATE"><TB n="run" label="Run" big cls="run" say={say} /><div className="tcol"><TB n="step" label="Step" say={say} /><TB n="stop" label="Stop" say={say} /></div></Group>
+        <Group title="WINDOW"><TB n="fit" label="Full screen" on={p.fullScreen} say={say} /></Group>
       </>}
       {tab === "BOARD" && <>
         <Group title="PARTS"><TB n="part" label="Add part" on={p.openLibrary} say={say} /><TB n="lib" label="Library" say={say} /></Group>
@@ -96,6 +98,7 @@ export function Toolstrip(p: StripProps) {
       {tab === "VIEW" && <>
         <Group title="LABELS"><label className="ttog"><input type="checkbox" checked={p.names} onChange={(e) => p.setNames(e.target.checked)} />Show names</label></Group>
         <Group title="CANVAS"><TB n="fit" label="Fit to view" on={p.fit} say={say} /><TB n="grid" label="Grid" say={say} /></Group>
+        <Group title="WINDOW"><TB n="fit" label="Full screen" big on={p.fullScreen} say={say} /></Group>
       </>}
     </div>
   </div>;
@@ -129,10 +132,10 @@ const LAB: Record<string, string> = { ok: "OK", warn: "Check", bad: "Error" };
 export function Messages({ B, C, select }: { B: AppBoard; C: Checks; select: (s: Sel) => void }) {
   const [show, setShow] = useState<"all" | "bad">("all");
   const byId = new Map(B.parts.map((p) => [p.id, p]));
-  type R = { t: "part" | "link"; id: string; who: string; f: Flag };
+  type R = { t: "part" | "link"; id: string; who: string; f: Flag; i: number; p?: AppPart };
   const rows: R[] = [];
-  for (const p of B.parts) for (const f of C.parts.get(p.id) ?? []) if (f.level !== "ok") rows.push({ t: "part", id: p.id, who: p.name, f });
-  for (const l of B.links) for (const f of C.links.get(l.id)?.flags ?? []) if (f.level !== "ok") rows.push({ t: "link", id: l.id, who: `${byId.get(l.a.part)?.name} – ${byId.get(l.b.part)?.name}`, f });
+  for (const p of B.parts) (C.parts.get(p.id) ?? []).forEach((f, i) => { if (f.level !== "ok") rows.push({ t: "part", id: p.id, who: p.name, f, i, p }); });
+  for (const l of B.links) (C.links.get(l.id)?.flags ?? []).forEach((f, i) => { if (f.level !== "ok") rows.push({ t: "link", id: l.id, who: `${byId.get(l.a.part)?.name} – ${byId.get(l.b.part)?.name}`, f, i }); });
   rows.sort((a, b) => (a.f.level === b.f.level ? 0 : a.f.level === "bad" ? -1 : 1));
   const nb = rows.filter((r) => r.f.level === "bad").length, nw = rows.length - nb;
   const done = B.parts.filter((p) => reviewed(p) === REVIEW.length).length;
@@ -148,7 +151,7 @@ export function Messages({ B, C, select }: { B: AppBoard; C: Checks; select: (s:
     <div className="msum"><span className="mb">{nb} errors</span><span className="mw">{nw} to check</span><span className="mg">{okJ} good joints</span><span>{done}/{B.parts.length} reviewed</span></div>
     <div className="mtable" role="list">
       {vis.length ? vis.map((r, i) => (
-        <button key={i} type="button" role="listitem" className={"mrow " + r.f.level} onClick={() => select({ t: r.t, id: r.id })}>
+        <button key={i} type="button" role="listitem" className={"mrow " + r.f.level} onClick={() => { select({ t: r.t, id: r.id }); setTimeout(() => focusField(fieldOf(r.f.msg, r.p), r.i), 180); }}>
           <i aria-label={LAB[r.f.level]}>{r.f.level === "bad" ? "✕" : "!"}</i><b>{r.who}</b><span>{r.f.msg}</span>
         </button>)) : <p className="note pad">{B.parts.length ? "No messages." : "Nothing on the board yet."}</p>}
     </div>

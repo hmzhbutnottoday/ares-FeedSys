@@ -6,6 +6,7 @@ import {
 import PartNode, { type PartNodeType } from "./PartNode.tsx";
 import TubeEdge, { type TubeEdgeType } from "./TubeEdge.tsx";
 import { HoverCard } from "./Sheet.tsx";
+import { useSize, Splitter } from "./Split.tsx";
 import { MenuBar, Toolstrip, FileTree, Messages, StatusBar, Icon, docSlug } from "./Shell.tsx";
 import { LINE, portRoles } from "./icons.ts";
 import Panel, { type Tab } from "./Panel.tsx";
@@ -28,6 +29,20 @@ function Board() {
   const [names, setNames] = useState(() => { try { return localStorage.getItem("feedboard.names") !== "0"; } catch { return true; } });
   const [hover, setHover] = useState<{ t: "part" | "link"; id: string; x: number; y: number } | null>(null);
   const dragging = useRef(false);
+  // panel sizes (px; top = % of the left column)
+  const [lw, setLw, lw0] = useSize("ui.left", 250, 0, 560), [rw, setRw, rw0] = useSize("ui.right", 380, 0, 820), [th, setTh, th0] = useSize("ui.top", 40, 8, 92);
+  const [maxBoard, setMaxBoard] = useState(false), [chrome, setChrome] = useState(true);
+  const leftEl = useRef<HTMLDivElement>(null);
+  const fullScreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      // full screen is blocked inside some frames: hide the menu and toolstrip instead
+      setChrome((c) => !c);
+      setMsg("Full screen is blocked in this frame. Menu and toolstrip hidden instead; for true full screen open the board in its own tab and press F11.");
+    }
+  }, []);
   const [cloud, setCloud] = useState("Saved in this browser.");
   const hist = useRef<string[]>([]);
   const typing = useRef<number | null>(null);
@@ -160,16 +175,22 @@ function Board() {
 
   return (
     <div className="app">
-      <MenuBar title={docName} />
-      <Toolstrip B={B} mutate={mutate} undo={undo} names={names} setNames={setNamesP} say={status} rev={rev}
-        openLibrary={() => setTab("add")} fit={() => rf.fitView({ padding: 0.15, duration: 300 })} />
-      <main className="work">
-        <div className="left">
+      {chrome && <MenuBar title={docName} />}
+      {chrome && <Toolstrip B={B} mutate={mutate} undo={undo} names={names} setNames={setNamesP} say={status} rev={rev} fullScreen={fullScreen}
+        openLibrary={() => setTab("add")} fit={() => rf.fitView({ padding: 0.15, duration: 300 })} />}
+      <main className={"work" + (maxBoard ? " max" : "")} style={{ "--lw": lw + "px", "--rw": rw + "px" } as React.CSSProperties}>
+        <div className="left" ref={leftEl} style={{ gridTemplateRows: `minmax(0,${th}fr) 6px minmax(0,${100 - th}fr)` }}>
           <FileTree B={B} />
+          <Splitter dir="row" value={th} set={setTh} init={th0} scale={100 / Math.max(1, leftEl.current?.clientHeight ?? 600)} label="Resize files and messages" />
           <Messages B={B} C={C} select={select} />
         </div>
+        <Splitter dir="col" value={lw} set={setLw} init={lw0} label="Resize left sidebar" />
         <section className="center" aria-label="Board">
-          <div className="doctabs"><span className="doctab on"><Icon n="file" s={14} />{docName}</span><span className="doctab-hint">Drag from a port arrow to another part's port, or click one port then the other.</span></div>
+          <div className="doctabs"><span className="doctab on"><Icon n="file" s={14} />{docName}</span><span className="doctab-hint">Drag from a port arrow to another part's port, or click one port then the other.</span>
+            <span className="doc-tools">
+              <button type="button" className="mini" onClick={() => setMaxBoard((m) => !m)} aria-pressed={maxBoard} title="Hide or show the side panels">{maxBoard ? "Show panels" : "Maximize board"}</button>
+              <button type="button" className="mini" onClick={fullScreen} title="Full screen">Full screen</button>
+            </span></div>
           <div className={"canvas" + (names ? " names" : "")}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
@@ -195,6 +216,7 @@ function Board() {
           {hover && !dragging.current && <HoverCard B={B} C={C} {...hover} />}
           </div>
         </section>
+        <Splitter dir="col" value={rw} set={setRw} init={rw0} sign={-1} label="Resize spec sheet panel" />
         <Panel B={B} C={C} sel={sel} tab={tab} rev={rev} cloud={cloud} setTab={setTab} select={select} mutate={mutate} place={place} load={load} status={status} />
       </main>
       <StatusBar msg={msg} cloud={cloud} C={C} sel={sel} B={B} />

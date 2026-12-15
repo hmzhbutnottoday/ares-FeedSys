@@ -96,9 +96,9 @@ export function HoverCard({ B, C, t, id, x, y }: { B: AppBoard; C: Checks; t: "p
 /** One editable input of the spec sheet. */
 export function FieldInput({ f, v, set }: { f: Field; v: unknown; set: (v: number | string | undefined) => void }) {
   const lab = f.label + (f.unit ? ` (${f.unit})` : "");
-  if (f.opts) return <label>{lab}<select value={String(v ?? "")} onChange={(e) => set(e.target.value || undefined)}>{Object.entries(f.opts).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>;
-  if (f.text) return <label>{lab}<input defaultValue={String(v ?? "")} onChange={(e) => set(e.target.value.trim() || undefined)} /></label>;
-  return <label>{lab}<input type="number" step="any" inputMode="decimal" defaultValue={typeof v === "number" ? v : ""}
+  if (f.opts) return <label data-field={f.k}>{lab}<select value={String(v ?? "")} onChange={(e) => set(e.target.value || undefined)}>{Object.entries(f.opts).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>;
+  if (f.text) return <label data-field={f.k}>{lab}<input defaultValue={String(v ?? "")} onChange={(e) => set(e.target.value.trim() || undefined)} /></label>;
+  return <label data-field={f.k}>{lab}<input type="number" step="any" inputMode="decimal" defaultValue={typeof v === "number" ? v : ""}
     onChange={(e) => { const s = e.target.value.trim(), n = parseFloat(s); set(s === "" || !isFinite(n) ? undefined : n); }} /></label>;
 }
 export { Dl, Flags };

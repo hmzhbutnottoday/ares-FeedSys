@@ -6,6 +6,7 @@ import { aiLookup, nameFromUrl } from "./ai.ts";
 import { GENERAL, fieldsFor, partOutputs } from "./spec.ts";
 import { FieldInput, Dl, tubeOutputs, TUBE_OD, SVC } from "./Sheet.tsx";
 import { iconSvg, LINE } from "./icons.ts";
+import { ReviewBar } from "./Review.tsx";
 
 export type Tab = "add" | "sel" | "cold" | "file";
 type Mut = (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void;
@@ -16,7 +17,7 @@ interface Props {
 }
 
 const LABEL: Record<string, string> = { ok: "OK", warn: "Check", bad: "Red" };
-export const FlagRow = ({ f }: { f: Flag }) => <div className={"flag " + f.level}><i>{LABEL[f.level]}</i><span>{f.msg}</span></div>;
+export const FlagRow = ({ f, i }: { f: Flag; i?: number }) => <div className={"flag " + f.level} data-flag={i}><i>{LABEL[f.level]}</i><span>{f.msg}</span></div>;
 const Opts = ({ o }: { o: Record<string, string | { name: string }> }) => <>{Object.entries(o).map(([k, n]) => <option key={k} value={k}>{typeof n === "string" ? n : n.name}</option>)}</>;
 const num = (s: string) => (s.trim() === "" ? undefined : isFinite(parseFloat(s)) ? parseFloat(s) : undefined);
 
@@ -68,27 +69,28 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
   const setH = (k: string) => (v: number | string | undefined) => set((q) => { q.hyd = { ...(q.hyd ?? {}) }; if (v === undefined) delete q.hyd[k]; else q.hyd[k] = v; });
   const out = partOutputs(B, C.sys, p);
   return <>
+    <ReviewBar flags={C.parts.get(p.id) ?? []} part={p} />
     <div className="sheet-h"><svg viewBox="0 0 48 48" width="52" height="52" dangerouslySetInnerHTML={{ __html: iconSvg(p) }} />
       <div><div className="note">Integrated spec sheet</div><h2>{p.name}</h2><div className="note">{p.category} · <span style={{ color: LINE[p.service], fontWeight: 600 }}>{SVC[p.service]}</span></div></div></div>
     <div className="card"><h3>Outputs, from how it is wired</h3>
       <Dl rows={out} />
       <p className="note">Static: no flow, regulators at lock-up. Flowing: regulators at set point, liquid legs from the cold-flow solve. Change an input below and these update.</p></div>
     <div className="card"><h3>General</h3>
-      <label>Name<input defaultValue={p.name} onChange={(e) => set((q) => { q.name = e.target.value; })} /></label>
+      <label data-field="name">Name<input defaultValue={p.name} onChange={(e) => set((q) => { q.name = e.target.value; })} /></label>
       <div className="grid2">
         <label>Family<select value={p.category} onChange={(e) => set((q) => { q.category = e.target.value; })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Service<select value={p.service} onChange={(e) => set((q) => { q.service = e.target.value as Service; })}><Opts o={{ ox: "Oxidizer", fuel: "Fuel", press: "Pressurant", none: "Not set" }} /></select></label>
+        <label data-field="service">Service<select value={p.service} onChange={(e) => set((q) => { q.service = e.target.value as Service; })}><Opts o={{ ox: "Oxidizer", fuel: "Fuel", press: "Pressurant", none: "Not set" }} /></select></label>
       </div>
       <label>Link{safeUrl && <> · <a href={safeUrl} target="_blank" rel="noopener">open</a></>}<input type="url" defaultValue={p.url} placeholder="https://…" onChange={(e) => set((q) => { q.url = e.target.value; })} /></label>
-      <label>Tags (comma separated, e.g. O2 clean, flight)<input defaultValue={p.tags.join(", ")} onChange={(e) => set((q) => { q.tags = e.target.value.split(",").map((s) => s.trim()).filter(Boolean); })} /></label>
+      <label data-field="tags">Tags (comma separated, e.g. O2 clean, flight)<input defaultValue={p.tags.join(", ")} onChange={(e) => set((q) => { q.tags = e.target.value.split(",").map((s) => s.trim()).filter(Boolean); })} /></label>
       <div className="grid2">
-        <label>Body material<select value={p.material} onChange={(e) => set((q) => { q.material = e.target.value; })}><Opts o={MATERIALS} /></select></label>
-        <label>Seal / seat<select value={p.seal} onChange={(e) => set((q) => { q.seal = e.target.value; })}><Opts o={SEALS} /></select></label>
+        <label data-field="material">Body material<select value={p.material} onChange={(e) => set((q) => { q.material = e.target.value; })}><Opts o={MATERIALS} /></select></label>
+        <label data-field="seal">Seal / seat<select value={p.seal} onChange={(e) => set((q) => { q.seal = e.target.value; })}><Opts o={SEALS} /></select></label>
       </div>
       <div className="grid3">
-        <label>Rating (psi)<input type="number" step="any" defaultValue={p.pRating || ""} onChange={(e) => set((q) => { q.pRating = num(e.target.value) ?? 0; })} /></label>
-        <label>Min °C<input type="number" step="any" defaultValue={p.tMin ?? ""} onChange={(e) => set((q) => { q.tMin = num(e.target.value) ?? null; })} /></label>
-        <label>Max °C<input type="number" step="any" defaultValue={p.tMax ?? ""} onChange={(e) => set((q) => { q.tMax = num(e.target.value) ?? null; })} /></label>
+        <label data-field="pRating">Rating (psi)<input type="number" step="any" defaultValue={p.pRating || ""} onChange={(e) => set((q) => { q.pRating = num(e.target.value) ?? 0; })} /></label>
+        <label data-field="tMin">Min °C<input type="number" step="any" defaultValue={p.tMin ?? ""} onChange={(e) => set((q) => { q.tMin = num(e.target.value) ?? null; })} /></label>
+        <label data-field="tMax">Max °C<input type="number" step="any" defaultValue={p.tMax ?? ""} onChange={(e) => set((q) => { q.tMax = num(e.target.value) ?? null; })} /></label>
       </div>
       <div className="grid2">{GENERAL.map((f) => <FieldInput key={f.k} f={f} v={p.hyd?.[f.k]} set={setH(f.k)} />)}</div>
       <label>Notes<textarea className="notes" defaultValue={p.notes} onChange={(e) => set((q) => { q.notes = e.target.value; })} /></label>
@@ -96,13 +98,13 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
     <div className="card"><h3>Inputs: {p.category}</h3>
       <div className="grid2">{fieldsFor(p.category).map((f) => <FieldInput key={f.k} f={f} v={p.hyd?.[f.k]} set={setH(f.k)} />)}</div>
       <p className="note">{p.category === "Regulator" ? "Inlet rating comes from the Rating field above." : p.category === "Tank" ? "Pressurant bottle: pressure when full and at swap. Run tank: leave pressure blank if a regulator sets it." : "Values marked with a unit feed the cold-flow and pressure checks. Leave blank what you don't know."}</p></div>
-    <div className="card"><h3>Checks</h3>{(C.parts.get(p.id) ?? []).length ? C.parts.get(p.id)!.map((f, i) => <FlagRow key={i} f={f} />) : <FlagRow f={{ level: "ok", msg: "No issues found." }} />}</div>
-    <div className="card"><h3>Your review ({reviewed(p)} of {REVIEW.length})</h3>
+    <div className="card"><h3>Checks</h3>{(C.parts.get(p.id) ?? []).length ? C.parts.get(p.id)!.map((f, i) => <FlagRow key={i} i={i} f={f} />) : <FlagRow f={{ level: "ok", msg: "No issues found." }} />}</div>
+    <div className="card" data-field="review"><h3>Your review ({reviewed(p)} of {REVIEW.length})</h3>
       {REVIEW.map(([k, t]) => <label key={k} className="chk"><input type="checkbox" checked={!!p.review?.[k]} onChange={(e) => set((q) => { q.review = { ...(q.review ?? {}), [k]: e.target.checked }; })} />{t}</label>)}</div>
-    <div className="card"><h3>Ports</h3>
+    <div className="card" data-field="ports"><h3>Ports</h3>
       {p.ports.map((pt, i) => {
         const S = STANDARDS[pt.std];
-        return <div className="port" key={pt.id}>
+        return <div className="port" key={pt.id} data-field={"port:" + pt.id}>
           <div className="row"><input aria-label="Port name" defaultValue={pt.name} style={{ flex: 1 }} onChange={(e) => set((q) => { q.ports[i].name = e.target.value; })} />
             <button type="button" className="ghost sm" aria-label="Remove port" onClick={() => mutate((b) => { const q = b.parts.find((x) => x.id === p.id)!; q.ports.splice(i, 1); b.links = b.links.filter((l) => !(l.a.part === p.id && l.a.port === pt.id) && !(l.b.part === p.id && l.b.port === pt.id)); }, true)}>✕</button></div>
           <div className="grid3">
@@ -132,20 +134,21 @@ function LinkView({ B, C, sel, mutate, select }: Props) {
   const side = (p: AppPart, pt: typeof a, w: string) => <div><span className="note">{w}</span> <b>{p.name}</b><div className="note">{pt.name}: {pt.size} {STANDARDS[pt.std]?.name ?? pt.std}, {pt.gender}</div></div>;
   const t = l.tube;
   return <>
+    <ReviewBar flags={j.flags} />
     <div className="sheet-h"><div><div className="note">Integrated spec sheet · {t ? "tubing" : "joint"}</div><h2>{pa.name} → {pb.name}</h2>
       {r && <div className="note"><span style={{ color: LINE[r.side], fontWeight: 600 }}>{SVC[r.side]}</span> line. Flow direction comes from the pressure source.</div>}</div></div>
     <div className="card"><h3>Outputs, from how it is wired</h3><Dl rows={tubeOutputs(C, l)} /></div>
-    <div className="card"><h3>Ends</h3>{side(pa, a, "From")}{side(pb, b, "To")}</div>
+    <div className="card" data-field="ends"><h3>Ends</h3>{side(pa, a, "From")}{side(pb, b, "To")}</div>
     <div className="card"><h3>Inputs: tubing</h3>
       <div className="row" role="radiogroup" aria-label="Connection type">
         <label className="chk"><input type="radio" name={"tt" + l.id} checked={!t} onChange={() => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) delete q.tube; }, true)} />Direct joint</label>
         <label className="chk"><input type="radio" name={"tt" + l.id} checked={!!t} onChange={() => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) q.tube = { od: 0.25, wall: 0.035, material: "ss316" }; }, true)} />Tubing between the ends</label>
       </div>
       {t && <><div className="grid2">
-        <label>Outer diameter<select value={String(t.od ?? "")} onChange={nT("od")}><option value="">Not set</option>{Object.entries(TUBE_OD).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-        <label>Wall (in)<input type="number" step="any" inputMode="decimal" defaultValue={t.wall ?? ""} onChange={nT("wall")} /></label>
-        <label>Material<select value={t.material ?? "ss316"} onChange={(e) => setT((x) => { x.material = e.target.value; })}><Opts o={MATERIALS} /></select></label>
-        <label>Length (ft)<input type="number" step="any" inputMode="decimal" defaultValue={t.len ?? ""} onChange={nT("len")} /></label>
+        <label data-field="tube.od">Outer diameter<select value={String(t.od ?? "")} onChange={nT("od")}><option value="">Not set</option>{Object.entries(TUBE_OD).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label data-field="tube.wall">Wall (in)<input type="number" step="any" inputMode="decimal" defaultValue={t.wall ?? ""} onChange={nT("wall")} /></label>
+        <label data-field="tube.material">Material<select value={t.material ?? "ss316"} onChange={(e) => setT((x) => { x.material = e.target.value; })}><Opts o={MATERIALS} /></select></label>
+        <label data-field="tube.len">Length (ft)<input type="number" step="any" inputMode="decimal" defaultValue={t.len ?? ""} onChange={nT("len")} /></label>
         <label>Bends<input type="number" step="1" inputMode="numeric" defaultValue={t.bends ?? ""} onChange={nT("bends")} /></label>
         <label>Bend radius (in)<input type="number" step="any" inputMode="decimal" defaultValue={t.bendR ?? ""} onChange={nT("bendR")} /></label>
         <label>Roughness (µm)<input type="number" step="any" inputMode="decimal" defaultValue={t.rough ?? ""} placeholder="1.5 drawn tube" onChange={nT("rough")} /></label>
@@ -153,7 +156,7 @@ function LinkView({ B, C, sel, mutate, select }: Props) {
       </div><p className="note">Common sizes: 1/4 × 0.035 and 3/8 × 0.035 or 0.049 seamless 316. Bends add K 0.3 each to the pressure drop.</p></>}
       {!t && <p className="note">A direct joint is two fittings threaded or made up together with no tubing in between.</p>}
     </div>
-    <div className="card"><h3>Checks</h3>{j.flags.map((f, i) => <FlagRow key={i} f={f} />)}</div>
+    <div className="card"><h3>Checks</h3>{j.flags.map((f, i) => <FlagRow key={i} i={i} f={f} />)}</div>
     {levelOf(j.flags) !== "bad" && <div className="card"><h3>How to make this joint</h3><p className="note">{STANDARDS[a.std]?.seal}</p><ol className="proc">{j.procedure.map((s, i) => <li key={i}>{s}</li>)}</ol></div>}
     <button type="button" className="ghost" onClick={() => { mutate((bb) => { bb.links = bb.links.filter((x) => x.id !== l.id); }, true); select(null); }}>Delete connection</button>
   </>;
