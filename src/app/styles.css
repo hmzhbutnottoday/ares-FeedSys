@@ -205,3 +205,18 @@ button.mini[aria-pressed=true]{background:var(--acc-weak);border-color:var(--acc
 .rvitem .t{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rvitem .go{color:var(--acc);font-size:11px;white-space:nowrap}
 .hl{outline:2px solid var(--amb)!important;outline-offset:2px;background:#fff6dd!important;border-radius:4px;transition:background .3s}
+
+/* connection-type symbols */
+.pglyph{flex:none;color:var(--ink)}
+.conns{gap:6px}
+.cgroup{display:grid;gap:4px}
+.cg-h{font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.conn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;text-align:left;background:#fff;border:1px solid var(--line2);border-radius:var(--r);padding:5px 8px;font-weight:400;min-height:0;width:100%}
+button.conn:hover{border-color:var(--acc);background:var(--acc-weak)}
+.conn.static{border:0;padding:2px 0;background:transparent}
+.conn .ct{display:grid;gap:1px;font-size:13px}
+.conn .ct b{font-weight:600}
+.cto{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--acc-ink)}
+.cto .pglyph{color:var(--mute)}
+.cto.open{color:var(--red);font-weight:600}
+.hports{display:grid;gap:3px}.hport{display:flex;gap:6px;align-items:center;font-size:12px}.hport .open{color:var(--red);font-weight:600}

@@ -1,4 +1,5 @@
 // Integrated spec sheet pieces shared by the hover card and the side panel.
+import { PortGlyph, portSides } from "./ports.tsx";
 import { STANDARDS, MATERIALS, SEALS, type Flag, type Link } from "../compat.ts";
 import { tubeId } from "../coldflow.ts";
 import { GENERAL, fieldsFor, partOutputs, f0, type Field, type Row } from "./spec.ts";
@@ -60,12 +61,6 @@ export function HoverCard({ B, C, t, id, x, y }: { B: AppBoard; C: Checks; t: "p
   if (t === "part") {
     const p = B.parts.find((q) => q.id === id); if (!p) return null;
     const ins = inputRows(p), out = partOutputs(B, C.sys, p).filter((r) => r[1] !== "—");
-    const byId = new Map(B.parts.map((q) => [q.id, q]));
-    const ports: Row[] = p.ports.map((pt) => {
-      const l = B.links.find((q) => (q.a.part === p.id && q.a.port === pt.id) || (q.b.part === p.id && q.b.port === pt.id));
-      const o = l ? byId.get(l.a.part === p.id ? l.b.part : l.a.part)?.name : undefined;
-      return [pt.name, `${pt.size} ${(STANDARDS[pt.std]?.name ?? pt.std).split(" (")[0]} ${pt.gender}${o ? " → " + o : ", open"}`];
-    });
     return <div className="hc" style={style} role="tooltip">
       <div className="hc-k">Integrated spec sheet</div>
       <h3>{p.name}</h3>
@@ -75,7 +70,9 @@ export function HoverCard({ B, C, t, id, x, y }: { B: AppBoard; C: Checks; t: "p
       {ins.length > 0 && <><div className="sec">Inputs</div><Dl rows={ins} /></>}
       <div className="sec">Outputs, from the wiring</div>{out.length ? <Dl rows={out} /> : <p className="note">Connect it to a pressure source to see its pressures.</p>}
       <div className="sec">Checks</div><Flags f={C.parts.get(p.id) ?? []} />
-      <div className="sec">Ports</div><Dl rows={ports} />
+      <div className="sec">Connections</div>
+      <div className="hports">{portSides(B, C, p).map(({ pt, side, to }) => <div key={pt.id} className="hport"><PortGlyph pt={pt} size={22} />
+        <span><b>{side === "in" ? "In" : side === "out" ? "Out" : "Port"}</b> {pt.size} {(STANDARDS[pt.std]?.name ?? pt.std).split(" (")[0]} {pt.gender}<span className={to ? "note" : "open"}>{to ? " → " + to.name : ", open"}</span></span></div>)}</div>
       <div className="sec">Your review {reviewed(p)}/{REVIEW.length}</div><div className="rv"><span style={{ width: `${(100 * reviewed(p)) / REVIEW.length}%` }} /></div>
     </div>;
   }

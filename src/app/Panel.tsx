@@ -7,6 +7,7 @@ import { GENERAL, fieldsFor, partOutputs } from "./spec.ts";
 import { FieldInput, Dl, tubeOutputs, TUBE_OD, SVC } from "./Sheet.tsx";
 import { iconSvg, LINE } from "./icons.ts";
 import { ReviewBar } from "./Review.tsx";
+import { PortGlyph, portSides, type PortInfo } from "./ports.tsx";
 
 export type Tab = "add" | "sel" | "cold" | "file";
 type Mut = (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void;
@@ -72,6 +73,7 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
     <ReviewBar flags={C.parts.get(p.id) ?? []} part={p} />
     <div className="sheet-h"><svg viewBox="0 0 48 48" width="52" height="52" dangerouslySetInnerHTML={{ __html: iconSvg(p) }} />
       <div><div className="note">Integrated spec sheet</div><h2>{p.name}</h2><div className="note">{p.category} · <span style={{ color: LINE[p.service], fontWeight: 600 }}>{SVC[p.service]}</span></div></div></div>
+    <Conns B={B} C={C} p={p} select={select} />
     <div className="card"><h3>Outputs, from how it is wired</h3>
       <Dl rows={out} />
       <p className="note">Static: no flow, regulators at lock-up. Flowing: regulators at set point, liquid legs from the cold-flow solve. Change an input below and these update.</p></div>
@@ -105,7 +107,7 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
       {p.ports.map((pt, i) => {
         const S = STANDARDS[pt.std];
         return <div className="port" key={pt.id} data-field={"port:" + pt.id}>
-          <div className="row"><input aria-label="Port name" defaultValue={pt.name} style={{ flex: 1 }} onChange={(e) => set((q) => { q.ports[i].name = e.target.value; })} />
+          <div className="row"><PortGlyph pt={pt} size={26} /><input aria-label="Port name" defaultValue={pt.name} style={{ flex: 1 }} onChange={(e) => set((q) => { q.ports[i].name = e.target.value; })} />
             <button type="button" className="ghost sm" aria-label="Remove port" onClick={() => mutate((b) => { const q = b.parts.find((x) => x.id === p.id)!; q.ports.splice(i, 1); b.links = b.links.filter((l) => !(l.a.part === p.id && l.a.port === pt.id) && !(l.b.part === p.id && l.b.port === pt.id)); }, true)}>✕</button></div>
           <div className="grid3">
             <select aria-label="Standard" value={pt.std} onChange={(e) => set((q) => { const o = q.ports[i], N = STANDARDS[e.target.value]; o.std = e.target.value; if (!N.sizes.includes(o.size)) o.size = N.sizes[Math.min(2, N.sizes.length - 1)]; if (!N.genders.includes(o.gender)) o.gender = N.genders[0]; })}><Opts o={STANDARDS} /></select>
@@ -121,6 +123,25 @@ function PartEdit({ B, C, sel, mutate, select, place }: Props) {
   </>;
 }
 
+/** Inlet and outlet connections of a part, each with its connection-type symbol. */
+function Conns({ B, C, p, select }: { B: AppBoard; C: Checks; p: AppPart; select: (s: Sel) => void }) {
+  const all = portSides(B, C, p);
+  const groups: [string, PortInfo[]][] = [["Inlet", all.filter((x) => x.side === "in")], ["Outlet", all.filter((x) => x.side === "out")], ["Other ports", all.filter((x) => x.side === "other")]];
+  const row = ({ pt, link, to, toPort }: PortInfo) => {
+    const sn = (q: typeof pt) => { const n = (STANDARDS[q.std]?.name ?? q.std).split(" (")[0]; return (n.includes(q.size) ? n : q.size + " " + n) + " " + q.gender; };
+    const body = <>
+      <PortGlyph pt={pt} size={44} />
+      <span className="ct"><b>{sn(pt)}</b><span className="note">{pt.name}</span>
+        {to ? <span className="cto">→ {to.name}{toPort ? ` (${sn(toPort)})` : ""}</span> : <span className="cto open">Open: cap, plug or connect it</span>}</span></>;
+    return link ? <button type="button" key={pt.id} className="conn" title="Open this connection" onClick={() => select({ t: "link", id: link })}>{body}</button>
+      : <div key={pt.id} className="conn" data-field={"port:" + pt.id}>{body}</div>;
+  };
+  return <div className="card conns"><h3>Connections</h3>
+    {groups.map(([n, xs]) => xs.length > 0 && <div key={n} className="cgroup"><div className="cg-h">{n}{xs.length > 1 ? ` (${xs.length})` : ""}</div>{xs.map(row)}</div>)}
+    {!p.ports.length && <p className="note">No ports yet. Add them under Ports below.</p>}
+  </div>;
+}
+
 function LinkView({ B, C, sel, mutate, select }: Props) {
   const l = B.links.find((x) => x.id === sel!.id);
   if (!l) return <p className="note">That connection was removed.</p>;
@@ -131,7 +152,7 @@ function LinkView({ B, C, sel, mutate, select }: Props) {
   const j = C.links.get(l.id) ?? { flags: [], procedure: [] };
   const setT = (fn: (t: Tube) => void) => mutate((bb) => { const q = bb.links.find((x) => x.id === l.id); if (q) { q.tube = { ...(q.tube ?? {}) }; fn(q.tube); } });
   const nT = (k: "od" | "wall" | "len" | "bends" | "bendR" | "rough") => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setT((t) => { const v = num(e.target.value); if (v === undefined) delete t[k]; else t[k] = v; });
-  const side = (p: AppPart, pt: typeof a, w: string) => <div><span className="note">{w}</span> <b>{p.name}</b><div className="note">{pt.name}: {pt.size} {STANDARDS[pt.std]?.name ?? pt.std}, {pt.gender}</div></div>;
+  const side = (p: AppPart, pt: typeof a, w: string) => <div className="conn static"><PortGlyph pt={pt} /><div><span className="note">{w}</span> <b>{p.name}</b><div className="note">{pt.name}: {pt.size} {STANDARDS[pt.std]?.name ?? pt.std}, {pt.gender}</div></div></div>;
   const t = l.tube;
   return <>
     <ReviewBar flags={j.flags} />
