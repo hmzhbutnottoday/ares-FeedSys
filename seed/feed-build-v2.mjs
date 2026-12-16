@@ -1,0 +1,331 @@
+// Ares RDRE feed system, $4k build: full schematic from the user's spec of 2026-12-16.
+// Source of truth: the build sheet, "Parts" tab (row N) and "Estimate Nov 17" tab (est N).
+// Only what the spec lists is drawn. Blank values = not on the sheet; "tbd" = marked TBD in the spec.
+// Usage: node seed/feed-build-v2.mjs > seed/feed-build-2026-12-16.json
+const parts = [], links = [];
+let n = 0;
+/** id, tag, name, family, service, x, y, options, ports [name, std, size, gender] */
+const P = (id, tag, name, category, service, x, y, o = {}, ports = []) => {
+  parts.push({ id, name: tag ? `${tag} ${name}` : name, category, service, x, y, tags: o.tags ?? [], url: o.url ?? "", material: o.material ?? "ss316", seal: o.seal ?? "tbd",
+    pRating: o.pRating ?? 0, tMin: o.tMin ?? null, tMax: o.tMax ?? null, notes: o.notes ?? "", source: "manual", review: {},
+    hyd: { status: "idea", ...(tag ? { tag } : {}), ref: o.ref, ...(o.hyd ?? {}) },
+    ports: ports.map(([nm, std, size, gender]) => ({ id: `${id}.${n++}`, name: nm, std, size, gender })) });
+};
+const pt = (id, i) => { const p = parts.find((q) => q.id === id); if (!p || !p.ports[i]) throw new Error(`no port ${id}[${i}]`); return p.ports[i]; };
+// Link two ports. Tubing goes in automatically when both ends take a tube (compression or push, female).
+const TUBE = { press: { od: 0.25, wall: 0.035, material: "ss316" }, ox: { od: 0.375, wall: 0.035, material: "ss316" }, fuel: { od: 0.25, wall: 0.035, material: "ss316" } };
+const L = (a, ai, b, bi, tube) => {
+  const A = pt(a, ai), B = pt(b, bi), takes = (q) => (q.std === "comp" || q.std === "push") && q.gender === "female";
+  if (!tube && takes(A) && takes(B)) {
+    const svc = parts.find((q) => q.id === b).service;
+    tube = A.std === "push" ? { od: 0.25, material: "nylon" } : { ...TUBE[svc === "none" ? "press" : svc], od: Number(eval(A.size)) || 0.25 };
+  }
+  links.push({ id: `L${links.length + 1}`, a: { part: a, port: A.id }, b: { part: b, port: B.id }, ...(tube ? { tube } : {}) });
+};
+const OH = "OneHydraulics";
+// common Superlok shapes
+const smc = (id, tag, nm, svc, x, y, ref, tube = "1/4", thread = "1/4", extra = {}) => P(id, tag, nm, "Adapter", svc, x, y, { ref, ...extra, hyd: { maker: "Superlok", seller: OH, ...(extra.hyd ?? {}) } },
+  [["Tube", "comp", tube, "female"], ["Thread", "npt", thread, "male"]]);
+const hexn = (id, svc, x, y, ref, nm = "Hex nipple (IHN-4N)") => P(id, "", nm, "Adapter", svc, x, y, { ref, pRating: 8000, seal: "none", url: "https://www.onehydraulics.com/products/ihn-4n",
+  hyd: { maker: "Superlok", pn: "IHN-4N", price: 4.99, seller: OH }, notes: "316 SS, 1/4 MNPT both sides, 8,000 psi (OneHydraulics)." }, [["Inlet", "npt", "1/4", "male"], ["Outlet", "npt", "1/4", "male"]]);
+const cross = (id, nm, svc, x, y, ref, names, o = {}) => P(id, "", nm, "Fitting", svc, x, y, { ref, pRating: 6000, seal: "none", url: "https://www.onehydraulics.com/products/ss-5652-04-04-04-04-ohi",
+  hyd: { maker: "OneHydraulics", pn: "5652-04-04-04-04-SS", price: 29.22, seller: OH }, notes: "Stainless, 4x 1/4 FNPT, 6,000 psi.", ...o }, names.map((q) => [q, "npt", "1/4", "female"]));
+
+// ======================= 1. N2 SUPPLY =======================
+const YS = 950;
+P("cyl", "", "N2 cylinder, size 300", "Tank", "press", 0, YS, { ref: "row 1", material: "carbon", seal: "none", url: "https://www.airgas.com/product/Gases/Nitrogen/p/NI%20300",
+  hyd: { P: 2640, Pmin: 1600, maker: "Arc3 Gases or Airgas", pn: "NI 300", price: 150, seller: "rented" },
+  notes: "Industrial grade, rented. 2,640 psig full; swap at 1,600 psig (RO-1 can't pass 29 scfm below that)." },
+  [["Valve outlet", "cga580", "580", "female"]]);
+P("cga", "", "CGA-580 nut + nipple (Western 92 + 15-11)", "Adapter", "press", 150, YS, { ref: "rows 1a, 1b", material: "brass", seal: "none", pRating: 3000,
+  hyd: { maker: "Western Enterprises", pn: "92 nut + 15-11 nipple", price: 23.71 },
+  notes: "Nut: brass, 3,000 psig. Nipple 15-11: brass, 1/4 MNPT x 4-1/2 in, 3,000 psig (not the 15-8). Leak-check at full cylinder pressure." },
+  [["Cylinder nut", "cga580", "580", "male"], ["Outlet", "npt", "1/4", "male"]]);
+P("pig", "", "Pigtail hose, 24 in (PF2-4-24)", "Hose", "press", 300, YS, { ref: "row 2", seal: "ptfe", pRating: 3000, url: "https://www.ebay.com/itm/226891532591",
+  hyd: { maker: "Western Enterprises", pn: "PF2-4-24", price: 36.43, seller: "eBay (new)", len: 2, liner: "PTFE, SS braid" },
+  notes: "PTFE core, 3,000 psig, 1/4 FNPT both ends. Confirm part number on the bag." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+hexn("hex", "press", 450, YS, "row 2a");
+P("x3", "", "N2 4-way cross (5652-04-04-04-04-FG)", "Fitting", "press", 600, YS, { ref: "row 3", material: "carbon", seal: "none", pRating: 6000,
+  url: "https://www.onehydraulics.com/products/5652-04-04-04-04-fg-ohi", hyd: { maker: "OneHydraulics", pn: "5652-04-04-04-04-FG", seller: OH },
+  notes: "Carbon steel, 4x 1/4 FNPT (sheet change of Dec 15: was the -SS stainless part)." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet to BV-1", "npt", "1/4", "female"], ["Ethanol leg", "npt", "1/4", "female"], ["N2O leg", "npt", "1/4", "female"]]);
+P("bv1", "BV-1", "bleed valve (SBLV-M-4N-V)", "Valve", "press", 750, YS, { ref: "row 6", pRating: 6000, url: "https://www.onehydraulics.com/products/sblv-m-4n-v",
+  hyd: { maker: "Superlok", pn: "SBLV-M-4N-V", price: 40, seller: OH, act: "manual" }, notes: "316 SS, 1/4 MNPT, 6,000 psi, top vent to atmosphere, no handle. Bleeds slowly." },
+  [["Inlet", "npt", "1/4", "male"]]);
+L("cyl", 0, "cga", 0); L("cga", 1, "pig", 0); L("pig", 1, "hex", 0); L("hex", 1, "x3", 0); L("x3", 1, "bv1", 0);
+
+// ======================= 2. N2O LEG, PRESSURANT SIDE (top row) =======================
+const Y1 = 300;
+P("ro1", "RO-1", "orifice 0.040 in (G-40-SS)", "Orifice", "press", 750, Y1, { ref: "row 4", material: "ss303", seal: "none", pRating: 4000,
+  url: "https://catalog.okeefecontrols.com/item/precision-metal-orifices-npt-connections/precision-metal-orifices-npt-adapter/g-40-ss",
+  hyd: { d: 0.04, maker: "O'Keefe Controls", pn: "G-40-SS", price: 35, seller: "O'Keefe (quote only)" },
+  notes: "Restriction orifice: caps flow if R1 fails open. 303 SS, 1/4 MNPT x 1/4 FNPT, 4,000 psig. Must be -SS (brass is 2,000 psig)." },
+  [["Inlet", "npt", "1/4", "male"], ["Outlet", "npt", "1/4", "female"]]);
+P("b70a", "", "B-70 adapter, N2O leg", "Adapter", "press", 900, Y1, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
+  hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
+  [["Inlet", "npt", "1/4", "male"], ["Outlet to R1", "cga580", "580", "female"]]);
+P("r1", "R1", "regulator (SÜA 1C008-0013)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", pRating: 4500, url: "https://www.amazon.com/dp/B07BMFV88D",
+  hyd: { setP: 966, outMax: 1400, need: 29.2, feeds: "ox", maker: "SÜA (Mundaka Technologies)", pn: "1C008-0013", price: 169.99, seller: "Amazon", stages: "1" },
+  notes: "Single-stage piston, CGA-580 in x 1/4 SAE 45° flare out (most likely, per hmz), 4,500 psig in, 0-1,400 psig out. ~966 psig nominal, set every run from TC-O (~916-1,008). Lock-up not measured yet. Test before the Jan 31 return deadline." },
+  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "sae45", "1/4", "male"]]);
+P("ad14", "", "R1 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y1, { ref: "est 14", material: "brass", seal: "none", pRating: 1400, tags: ["F1 open issue"],
+  hyd: { maker: "Midland", pn: "10441", price: 0, seller: "Zoro (spare from row 9a)" },
+  notes: "F1: flare ~1,400 psi limit, open issue. 1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Set RV-1 ~1,200 psig so full-flow relief stays below it (sheet)." },
+  [["Flare inlet", "sae45", "1/4", "female"], ["Outlet", "npt", "1/4", "male"]]);
+P("c15", "", "R1 outlet connector (SFC 4-4N)", "Adapter", "press", 1350, Y1, { ref: "est 15", url: "https://www.onehydraulics.com/products/sfc-4-4n",
+  hyd: { maker: "Superlok", pn: "SFC 4-4N", price: 10.92, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 FNPT." },
+  [["Inlet", "npt", "1/4", "female"], ["Tube outlet", "comp", "1/4", "female"]]);
+P("t16", "", "RV-1 union tee (SUT-4)", "Fitting", "press", 1500, Y1, { ref: "est 16", hyd: { maker: "Superlok", pn: "SUT-4", price: 21, seller: OH, lead: 14 },
+  notes: "1/4 tube union tee, 316 SS. Short tube stub from the branch into RV-1." },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Branch to RV-1", "comp", "1/4", "female"]]);
+P("rv1", "RV-1", "relief, set TBD (SRVH-S-4)", "Relief / burst", "press", 1500, Y1 + 150, { ref: "rows 10, 10a", pRating: 6000, url: "https://www.onehydraulics.com/products/srvh-s-4",
+  hyd: { maker: "Superlok", pn: "SRVH-S-4 + SRVH-KIT-P spring", price: 125.88, seller: OH },
+  notes: "Set TBD, ~1,150-1,300 psig (F1). Vents to atmosphere. 316 SS, 6,000 psig, orifice 4.8 mm; Cv and relief capacity not published. Purple spring 750-1,500 psig." },
+  [["Inlet", "comp", "1/4", "female"]]);
+const pneu = (id, tag, nm, svc, x, y, notes) => P(id, tag, nm, "Valve", svc, x, y, { ref: "row 11", pRating: 3000, tags: ["O2 clean before use"], url: "https://www.ebay.com/itm/127088156845",
+  hyd: { Cv: 1.4, act: "pneumatic", normal: "nc", pAct: 80, maker: "Swagelok / Whitey", pn: "SS-43S4-31C + 131SR", price: 99.51, seller: "eBay (used)" }, notes },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Actuator port", "npt", "1/8", "female"]]);
+pneu("pvo", "PV-O", "press valve, NC (SS-43S4-31C + 131SR)", "press", 1650, Y1,
+  "Ball valve with pneumatic spring-return actuator, NC, Cv 1.4, 1/4 in, 316 SS, 3,000 psig. Driven by PILOT-A: pilot powered = open; unpowered = spring closes it. Used: solvent flush + dry before N2O.");
+P("cvo", "CV-O", "check valve, 1 psi (SPCV-S-4-1P)", "Check valve", "press", 1800, Y1, { ref: "est 17", pRating: 3000, tags: ["O2 clean"],
+  hyd: { Cv: 0.47, crack: 1, maker: "Superlok", pn: "SPCV-S-4-1P", price: 46.83, seller: OH },
+  notes: "1/4 tube, 1 psi crack, 3,000 psig, Cv 0.47. Flow toward the N2O tank. Reverse seat-leak test on N2 before use." },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
+L("x3", 3, "ro1", 0); L("ro1", 1, "b70a", 0); L("b70a", 1, "r1", 0); L("r1", 1, "ad14", 0); L("ad14", 1, "c15", 0);
+L("c15", 1, "t16", 0); L("t16", 2, "rv1", 0); L("t16", 1, "pvo", 0); L("pvo", 1, "cvo", 0);
+
+// ======================= 3. N2O RUN TANK =======================
+const XT = 2400;
+smc("i25", "", "Pressurant inlet (SMC 4-4N)", "ox", 1950, Y1, "est 25", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+cross("x22", "Tank-top cross (5652, N2O)", "ox", 2100, Y1, "est 22", ["Inlet (pressurant)", "Outlet to tank tee", "RV-3", "BD-1"]);
+P("rv3", "RV-3", "tank relief 1,150 psig (HPRV-250B-V-1150)", "Relief / burst", "ox", 2100, Y1 + 150, { ref: "est 26", material: "brass", seal: "viton",
+  hyd: { setP: 1150, maker: "Generant", pn: "HPRV-250B-V-1150", price: 77, seller: "Global Test Supply", lead: 63, proof: 3700 },
+  notes: "Set 1,150 psig ±5%, vents to atmosphere. Brass, Viton, Krytox, proof 3,700 psig. 8-9 week lead: order first week of Dec. O2-clean in-house." },
+  [["Inlet", "npt", "1/4", "male"]]);
+P("bd1", "BD-1", "burst disc tee ~1,800 psi (Restek 26318)", "Relief / burst", "ox", 2100, Y1 - 150, { ref: "est 27",
+  hyd: { setP: 1800, maker: "Restek", pn: "26318", price: 55.97, seller: "eBay (new)" },
+  notes: "Burst disc ~1,800 psi nominal (green disc, check color on arrival), vents to atmosphere. 1/4 MNPT x 1/4 FNPT through port carries PT-O1. Plug this port for the proof test." },
+  [["Inlet", "npt", "1/4", "male"], ["Through port", "npt", "1/4", "female"]]);
+P("bu32", "", "PT-O1 bushing (IRHB 4-2N)", "Adapter", "ox", 2250, Y1 - 150, { ref: "est 32", hyd: { maker: "Superlok", pn: "IRHB 4-2N", price: 4.99, seller: OH },
+  notes: "1/4 MNPT x 1/8 FNPT, 316 SS." }, [["Inlet", "npt", "1/4", "male"], ["Outlet", "npt", "1/8", "female"]]);
+P("pto1", "PT-O1", "N2O tank PT, 0-1,600 psi", "Sensor", "ox", 2400, Y1 - 190, { ref: "est 31", hyd: { range: 1600, out: "v45", acc: 1, price: 18.96, seller: "eBay" },
+  notes: "Generic, 5 V, ±1% FS (~16 psi): calibrate against a test gauge before setting R1." }, [["Port", "npt", "1/8", "male"]]);
+hexn("h20a", "ox", 2250, Y1, "est 20");
+P("t21", "", "Outage-tube tee (IFT-4N)", "Fitting", "ox", XT, Y1, { ref: "est 21", hyd: { maker: "Superlok", pn: "IFT-4N", price: 19.36, seller: OH },
+  notes: "1/4 FNPT x3. The 1/8 outage tube runs straight down through the run ports into the tank and ends at the half-full level." },
+  [["Inlet (side)", "npt", "1/4", "female"], ["Outlet, up to gland", "npt", "1/4", "female"], ["Down to tank", "npt", "1/4", "female"]]);
+hexn("h20b", "ox", XT, Y1 + 150, "est 20");
+P("n2o", "", "N2O run tank, 1 L 304L (304L-HDF4-1000)", "Tank", "ox", XT, Y1 + 320, { ref: "est 18", material: "ss304", seal: "none",
+  hyd: { vol: 1, fill: 50, maker: "Whitey / Swagelok", pn: "304L-HDF4-1000", price: 195, seller: "eBay (used)", spec: "DOT, pending (check neck stamp)" },
+  notes: "Half full of liquid N2O, N2 ullage ~956 psig. 1/4 FNPT both ends. PENDING: listing says TPED: check the neck stamp (DOT-3A1800 or >=124 bar) and test date on arrival. Unknown past service: O2-clean." },
+  [["Top (press in)", "npt", "1/4", "female"], ["Bottom (liquid out)", "npt", "1/4", "female"]]);
+P("lco", "LC-O", "load cell, S-type + HX711", "Sensor", "ox", XT - 170, Y1 + 330, { ref: "est 19", hyd: { kind: "W", price: 23.8, seller: "Amazon" },
+  notes: "Under the N2O tank. 20 kg S-type, HX711 at 80 SPS. Flow is measured by tank weight (no flow meters)." }, []);
+smc("g23", "", "Outage-tube gland (SMC 2-4N, drilled)", "ox", XT + 150, Y1, "est 23", "1/8", "1/4", { hyd: { pn: "SMC 2-4N", price: 8.76 },
+  notes: "Drill out the tube stop (~0.130 in) so the 1/8 outage tube passes straight down into the tank." });
+smc("i29", "", "VV-O inlet (SMC 2-4N)", "ox", XT + 300, Y1, "est 29", "1/8", "1/4", { hyd: { pn: "SMC 2-4N", price: 8.76 } });
+P("vvo", "VV-O", "vent solenoid, NO (GC Valves S302)", "Valve", "ox", XT + 450, Y1, { ref: "est 28", seal: "rulon", tags: ["O2 clean"],
+  hyd: { act: "solenoid", normal: "no", volt: 24, maker: "GC Valves", pn: "S302 (quote)", price: 222.99, seller: "GC Valves" },
+  notes: "2-way NORMALLY OPEN: unpowered = tank vents. 24 VDC continuous duty, 1/32 in orifice, Rulon. ESTIMATE price; 8-9 week lead." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+smc("v30", "", "VV-O vent stub (SMC 4-4N)", "ox", XT + 600, Y1, "est 30", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 }, notes: "Outlet to atmosphere. Point it away from people and wiring." });
+// reversed so the thread goes into VV-O; the tube end is the open vent
+parts.at(-1).ports.reverse(); parts.at(-1).ports[1].name = "Vent to atmosphere";
+L("cvo", 1, "i25", 0); L("i25", 1, "x22", 0); L("x22", 2, "rv3", 0); L("x22", 3, "bd1", 0); L("bd1", 1, "bu32", 0); L("bu32", 1, "pto1", 0);
+L("x22", 1, "h20a", 0); L("h20a", 1, "t21", 0); L("t21", 2, "h20b", 0); L("h20b", 1, "n2o", 0);
+L("t21", 1, "g23", 1); L("g23", 0, "i29", 0, { od: 0.125, wall: 0.02, material: "ss316", ends: "Outage tube, 1/8 x 0.020 (est 24): runs down into the tank to mid-height" });
+L("i29", 1, "vvo", 0); L("vvo", 1, "v30", 0);
+
+// ---------- tank bottom + fill ----------
+const YB = Y1 + 650; // 950
+hexn("h33a", "ox", XT, Y1 + 490, "est 33");
+cross("x34a", "Tank-bottom cross (5652, N2O)", "ox", XT, YB, "est 34", ["Inlet (from tank)", "Liquid outlet", "FV-O fill", "TC-O"]);
+smc("g37", "", "TC-O gland (SMC 2-4N, drilled)", "ox", XT, YB - 150 + 300 + 0, "est 37", "1/8", "1/4", { hyd: { pn: "SMC 2-4N", price: 8.76 }, notes: "Tip just inside the cross bore; don't block the N2O flow path." });
+parts.at(-1).x = XT - 170; parts.at(-1).y = YB - 150;
+P("tco", "TC-O", "thermocouple, type K", "Sensor", "ox", XT - 340, YB - 150, { ref: "est 36", hyd: { kind: "T", out: "tc", price: 19.99, seller: "Amazon" },
+  notes: "Tip in the liquid. R1 is set every run from TC-O. Confirm the sheath is 1/8 in." }, [["Sheath", "comp", "1/8", "tube"]]);
+hexn("h33b", "ox", XT, YB + 150, "est 33");
+P("fvo", "FV-O", "fill valve, manual (SBV120H2-F-4N)", "Valve", "ox", XT - 150, YB + 250, { ref: "est 38", pRating: 3000, seal: "ptfe", tags: ["O2 clean"],
+  hyd: { act: "manual", maker: "Superlok", pn: "SBV120H2-F-4N", price: 79.01, seller: OH, lead: 14 },
+  notes: "1/4 FNPT ball valve, 316 SS, 3,000 psi, PTFE seats. Close it before leaving the pad." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+hexn("h33c", "ox", XT - 300, YB + 250, "est 33");
+cross("x34b", "Fill cross (5652)", "ox", XT - 450, YB + 250, "est 34", ["Inlet (from FV-O)", "Outlet to fill hose", "RV-5", "Fill bleed"]);
+P("rv5", "RV-5", "fill-hose relief 1,150 psig (HPRV-250B-V-1150)", "Relief / burst", "ox", XT - 450, YB + 400, { ref: "est 39", material: "brass", seal: "viton",
+  hyd: { setP: 1150, maker: "Generant", pn: "HPRV-250B-V-1150", price: 77, seller: "Global Test Supply" }, notes: "Same as RV-3. Thermal relief for the trapped fill hose, vents to atmosphere." },
+  [["Inlet", "npt", "1/4", "male"]]);
+P("fbv", "", "Fill bleed valve (SBLV-M-4N-V)", "Valve", "ox", XT - 450, YB + 100, { ref: "est 40", pRating: 6000, hyd: { act: "manual", maker: "Superlok", pn: "SBLV-M-4N-V", price: 40, seller: OH },
+  notes: "Vent the hose to atmosphere before disconnecting." }, [["Inlet", "npt", "1/4", "male"]]);
+hexn("h33d", "ox", XT - 600, YB + 250, "est 33");
+P("hose", "", "Fill hose, 48 in (PF2-4-48)", "Hose", "ox", XT - 750, YB + 250, { ref: "est 41", seal: "ptfe", pRating: 3000,
+  hyd: { maker: "Western Enterprises", pn: "PF2-4-48", price: 32.5, seller: "eBay (new)", len: 4, liner: "PTFE, SS braid" },
+  notes: "PTFE core, SS braid, 3,000 psig, 1/4 FNPT ends. IPA-rinse before N2O." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+P("cga326", "", "CGA-326 nut + nipple", "Adapter", "ox", XT - 900, YB + 250, { ref: "est 42", material: "brass", seal: "none", hyd: { price: 13.79, seller: "eBay" },
+  notes: "Brass, 2-1/2 in nipple. Confirm the 1/4 MNPT nipple." }, [["Nipple", "npt", "1/4", "male"], ["Cylinder nut", "cga326", "326", "male"]]);
+L("n2o", 1, "h33a", 0); L("h33a", 1, "x34a", 0); L("x34a", 3, "g37", 1); L("g37", 0, "tco", 0);
+L("x34a", 2, "h33b", 0); L("h33b", 1, "fvo", 0); L("fvo", 1, "h33c", 0); L("h33c", 1, "x34b", 0);
+L("x34b", 2, "rv5", 0); L("x34b", 3, "fbv", 0); L("x34b", 1, "h33d", 0); L("h33d", 1, "hose", 0); L("hose", 1, "cga326", 0);
+
+// ======================= 4. N2O LIQUID LINE (3/8) =======================
+smc("o35", "", "Liquid outlet (SMC 6-4N)", "ox", XT + 150, YB, "est 35", "3/8", "1/4", { hyd: { pn: "SMC 6-4N", price: 9.02 } });
+parts.at(-1).ports.reverse();
+P("fo", "", "N2O filter, 90 µm (SS-6F-440 + SS-8F-K4-90)", "Filter", "ox", XT + 300, YB, { ref: "est 43, 44", hyd: { micron: 90, maker: "Swagelok", pn: "SS-6F-440 + SS-8F-K4-90", price: 90.84, seller: "eBay" },
+  notes: "3/8 tube ends, 316 SS, 90 µm sintered element. Adds ~13 psi to the tank set point (sheet). Strip silicone lube, Krytox the O-ring, O2-clean." },
+  [["Inlet", "comp", "3/8", "female"], ["Outlet", "comp", "3/8", "female"]]);
+P("red1", "", "Reducer 3/8 → 1/4 (SS-600-R-4)", "Adapter", "ox", XT + 450, YB, { ref: "row 11c", tags: ["O2 clean before use"], url: "https://www.ebay.com/itm/257120429734",
+  hyd: { maker: "Swagelok", pn: "SS-600-R-4", price: 13.89, seller: "eBay (new)" }, notes: "3/8 tube fitting x 1/4 tube stub into MV-O." },
+  [["3/8 tube inlet", "comp", "3/8", "female"], ["1/4 stub outlet", "comp", "1/4", "tube"]]);
+pneu("mvo", "MV-O", "main N2O valve, NC (SS-43S4-31C + 131SR)", "ox", XT + 600, YB,
+  "Main N2O valve: ball valve with pneumatic spring-return actuator, NC, Cv 1.4, 1/4 body. Driven by PILOT-B: unpowered = spring closes it. Cv 1.4 is the minimum (~5 psi at 165 g/s).");
+P("red2", "", "Reducer 1/4 → 3/8 (SS-600-R-4)", "Adapter", "ox", XT + 750, YB, { ref: "row 11c", tags: ["O2 clean before use"], url: "https://www.ebay.com/itm/257120429734",
+  hyd: { maker: "Swagelok", pn: "SS-600-R-4", price: 13.89, seller: "eBay (new)" }, notes: "1/4 stub out of MV-O x 3/8 tube fitting." },
+  [["1/4 stub inlet", "comp", "1/4", "tube"], ["3/8 tube outlet", "comp", "3/8", "female"]]);
+P("t46", "", "Manifold PT tee (SFBT 6-4N)", "Fitting", "ox", XT + 900, YB, { ref: "est 46", hyd: { maker: "Superlok", pn: "SFBT 6-4N", price: 31.69, seller: OH, lead: 14 },
+  notes: "3/8 tube x 3/8 tube x 1/4 FNPT branch." }, [["Inlet", "comp", "3/8", "female"], ["Outlet", "comp", "3/8", "female"], ["Branch to PT-O2", "npt", "1/4", "female"]]);
+P("bu48", "", "PT-O2 bushing (IRHB 4-2N)", "Adapter", "ox", XT + 900, YB + 150, { ref: "est 48", hyd: { maker: "Superlok", pn: "IRHB 4-2N", price: 4.99, seller: OH } },
+  [["Inlet", "npt", "1/4", "male"], ["Outlet", "npt", "1/8", "female"]]);
+P("pto2", "PT-O2", "N2O manifold PT, 0-1,600 psi", "Sensor", "ox", XT + 1050, YB + 150, { ref: "est 47", hyd: { range: 1600, out: "v45", acc: 1, price: 18.96, seller: "eBay" },
+  notes: "Same as PT-O1. Manifold ~928 psig." }, [["Port", "npt", "1/8", "male"]]);
+smc("o49", "", "Injector N2O inlet (SMC 6-4N)", "ox", XT + 1050, YB, "est 49", "3/8", "1/4", { hyd: { pn: "SMC 6-4N", price: 9.02 },
+  notes: "ASSUMED 1/4 NPT injector port (TBD); change if it differs." });
+L("x34a", 1, "o35", 0); L("o35", 1, "fo", 0); L("fo", 1, "red1", 0); L("red1", 1, "mvo", 0); L("mvo", 1, "red2", 0); L("red2", 1, "t46", 0);
+L("t46", 2, "bu48", 0); L("bu48", 1, "pto2", 0); L("t46", 1, "o49", 0);
+
+// ======================= INJECTOR (one box, two sides) =======================
+const XI = XT + 1350;
+P("injo", "", "INJECTOR, N2O side", "Injector", "ox", XI, 1300, { ref: "", hyd: { n: 48, d: 0.0138, Cd: 0.7 },
+  notes: "48 holes, 0.35 mm (0.0138 in). Manifold ~928 psig. Cd 0.7 is the app default, not measured. Same injector as the ethanol side." },
+  [["N2O inlet", "tbd", "1/4", "female"]]);
+P("injf", "", "INJECTOR, ethanol side", "Injector", "fuel", XI, 1420, { ref: "", hyd: { n: 48, d: 0.00984, Cd: 0.7 },
+  notes: "48 holes, 0.25 mm (0.0098 in). Manifold ~86 psig. Cd 0.7 is the app default, not measured. Same injector as the N2O side." },
+  [["Ethanol inlet", "tbd", "1/4", "female"]]);
+L("o49", 1, "injo", 0);
+
+// ======================= 5. ETHANOL LEG, PRESSURANT SIDE (bottom row) =======================
+const Y2 = 1650;
+P("ro2", "RO-2", "orifice 0.016 in (G-16-SS)", "Orifice", "press", 750, Y2, { ref: "row 5", material: "ss303", seal: "none", pRating: 4000,
+  url: "https://catalog.okeefecontrols.com/item/precision-metal-orifices-npt-connections/precision-metal-orifices-npt-adapter/g-16-ss",
+  hyd: { d: 0.016, maker: "O'Keefe Controls", pn: "G-16-SS", price: 30, seller: "O'Keefe (quote only)" },
+  notes: "Restriction orifice: caps flow if R2 fails open. 303 SS, 4,000 psig. A clog just stops ethanol tank pressurization (fails safe)." },
+  [["Inlet", "npt", "1/4", "male"], ["Outlet", "npt", "1/4", "female"]]);
+P("b70b", "", "B-70 adapter, ethanol leg", "Adapter", "press", 900, Y2, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
+  hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
+  [["Inlet", "npt", "1/4", "male"], ["Outlet to R2", "cga580", "580", "female"]]);
+P("r2", "R2", "regulator (RX WELD 0-600)", "Regulator", "press", 1050, Y2, { ref: "row 9", material: "brass", pRating: 4000,
+  hyd: { setP: 98, outMax: 450, feeds: "fuel", maker: "RX WELD", price: 39.99, seller: "Amazon", stages: "1" },
+  notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). Single-stage piston, CGA-580 in x 1/4 SAE flare out, 4,000 psig in, 0-450 out. Reported creep: 30 min lock-up test before Jan 31." },
+  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "sae45", "1/4", "male"]]);
+P("ad9a", "", "R2 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "none", pRating: 1400, tMin: -54, tMax: 121,
+  hyd: { maker: "Midland", pn: "10441", price: 9.19, seller: "Zoro (pack of 2)" }, notes: "1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Fine on this leg (150 psig max)." },
+  [["Flare inlet", "sae45", "1/4", "female"], ["Outlet", "npt", "1/4", "male"]]);
+P("c9b", "", "R2 outlet connector (SFC 4-4N)", "Adapter", "press", 1350, Y2, { ref: "row 9b", hyd: { maker: "Superlok", pn: "SFC 4-4N", price: 10.92, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 FNPT." },
+  [["Inlet", "npt", "1/4", "female"], ["Tube outlet", "comp", "1/4", "female"]]);
+const sfbt = (id, nm, x, ref, branch, notes) => P(id, "", nm, "Fitting", "press", x, Y2, { ref, hyd: { maker: "Superlok", pn: "SFBT 4-4N", price: 30.71, seller: OH, lead: 14 }, notes },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], [branch, "npt", "1/4", "female"]]);
+sfbt("t1", "T1 branch tee (SFBT 4-4N)", 1500, "row 9c", "Branch to RV-2", "1/4 tube x 1/4 tube x 1/4 FNPT branch, 316 SS.");
+P("rv2", "RV-2", "relief 150 psig ASME (SA25-1A150)", "Relief / burst", "press", 1500, Y2 + 150, { ref: "row 12", material: "brass", seal: "none", tMax: 204,
+  hyd: { setP: 150, cap: 129, maker: "Control Devices", pn: "SA25-1A150", price: 10.15, seller: "Zoro" },
+  notes: "ASME, set 150 psig, 129 cfm, 1/4 MNPT, brass. Vents to atmosphere. Protects the ethanol tank and valve gas if R2 fails open." },
+  [["Inlet", "npt", "1/4", "male"]]);
+sfbt("t2", "T2 valve-gas tee (SFBT 4-4N)", 1650, "row 9c", "Branch to valve gas", "The branch is the valve-gas tap for PILOT-A and PILOT-B.");
+P("cvf", "CV-F", "check valve, 1 psi (SPCV-S-4-1P)", "Check valve", "press", 1800, Y2, { ref: "est 51", pRating: 3000,
+  hyd: { Cv: 0.47, crack: 1, maker: "Superlok", pn: "SPCV-S-4-1P", price: 46.83, seller: OH }, notes: "1/4 tube, 1 psi crack, flow toward the ethanol tank." },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
+smc("p53a", "", "PV-F inlet (SMC 4-4N)", "fuel", 1950, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+P("pvf", "PV-F", "3-way solenoid (Skinner 71315SN2ENM5N0H111C2)", "Valve", "fuel", 2100, Y2, { ref: "est 52", pRating: 250,
+  hyd: { act: "solenoid", normal: "nc", volt: 24, maker: "Skinner", pn: "71315SN2ENM5N0H111C2", price: 98.84, seller: "eBay (new open box)" },
+  notes: "3-way, 24 VDC continuous duty, 1/4 NPT, 250 psi. Powered: supply → tank. Unpowered: supply blocked, tank → exhaust (vents). Exhaust has a muffler (row 13c)." },
+  [["Inlet (P, supply)", "npt", "1/4", "female"], ["Outlet (A, to tank)", "npt", "1/4", "female"], ["Exhaust (vent)", "npt", "1/4", "female"]]);
+P("mff", "", "Muffler, PV-F exhaust", "Fitting", "fuel", 2100, Y2 - 150, { ref: "row 13c", material: "brass", hyd: { price: 1, seller: "Amazon (TAILONZ 10-pack)" },
+  notes: "1/4 MNPT sintered bronze. Keep clean." }, [["Thread", "npt", "1/4", "male"]]);
+smc("p53b", "", "PV-F outlet (SMC 4-4N)", "fuel", 2250, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+parts.at(-1).ports.reverse();
+L("x3", 2, "ro2", 0); L("ro2", 1, "b70b", 0); L("b70b", 1, "r2", 0); L("r2", 1, "ad9a", 0); L("ad9a", 1, "c9b", 0);
+L("c9b", 1, "t1", 0); L("t1", 2, "rv2", 0); L("t1", 1, "t2", 0); L("t2", 1, "cvf", 0); L("cvf", 1, "p53a", 0);
+L("p53a", 1, "pvf", 0); L("pvf", 2, "mff", 0); L("pvf", 1, "p53b", 0);
+
+// ======================= 6. ETHANOL RUN TANK + LIQUID LINE =======================
+const XE = 2550;
+smc("i58", "", "Pressurant inlet (SMC 4-4N)", "fuel", 2400, Y2, "est 58", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+cross("x57", "Tank-top cross (5652, ethanol)", "fuel", XE, Y2, "est 57", ["Inlet (pressurant)", "Outlet to RV-4", "Down to tank", "PT-F1"]);
+P("rv4", "RV-4", "tank relief 150 psig (SA25-1A150)", "Relief / burst", "fuel", XE + 150, Y2, { ref: "est 59", material: "brass", seal: "none",
+  hyd: { setP: 150, cap: 129, maker: "Control Devices", pn: "SA25-1A150", price: 10.15, seller: "Zoro" }, notes: "ASME, 150 psig, vents to atmosphere. Same part as RV-2." },
+  [["Inlet", "npt", "1/4", "male"]]);
+P("ptf1", "PT-F1", "ethanol tank PT, 0-300 psi", "Sensor", "fuel", XE, Y2 - 170, { ref: "est 60", hyd: { range: 300, out: "v45", price: 24.95, seller: "eBay" },
+  notes: "316 SS, 1/4 NPT, 5 V." }, [["Port", "npt", "1/4", "male"]]);
+hexn("h56a", "fuel", XE, Y2 + 150, "est 56");
+P("eth", "", "Ethanol run tank, 300 cc (6L-SC18-DN4-300-DOT)", "Tank", "fuel", XE, Y2 + 320, { ref: "est 54", seal: "none", pRating: 1800,
+  hyd: { vol: 0.3, maker: "FITOK", pn: "6L-SC18-DN4-300-DOT", price: 109.02, seller: "eBay (used)", spec: "DOT special permit, 1,800 psi" },
+  notes: "Ethanol tank ~93-100 psig. 1/4 FNPT both ends. DOT special permit 1,800 psi (not 3A): fine for 150 psig. N2-test on arrival. (Don't use the old 406 psi number: under review.)" },
+  [["Top (press in)", "npt", "1/4", "female"], ["Bottom (liquid out)", "npt", "1/4", "female"]]);
+P("lcf", "LC-F", "load cell, S-type + HX711", "Sensor", "fuel", XE - 170, Y2 + 330, { ref: "est 55", hyd: { kind: "W", price: 23.8, seller: "Amazon" },
+  notes: "Under the ethanol tank, 10-20 kg." }, []);
+hexn("h56b", "fuel", XE, Y2 + 490, "est 56");
+const YL = Y2 + 650; // 2300
+P("t61", "", "Tank-bottom tee (IFT-4N)", "Fitting", "fuel", XE, YL, { ref: "est 61", hyd: { maker: "Superlok", pn: "IFT-4N", price: 19.36, seller: OH },
+  notes: "Run = liquid out; branch = FV-F (bottom fill, drains a scrub)." },
+  [["Inlet (from tank)", "npt", "1/4", "female"], ["Liquid outlet", "npt", "1/4", "female"], ["Branch to FV-F", "npt", "1/4", "female"]]);
+hexn("h56c", "fuel", XE, YL + 150, "est 56");
+P("fvf", "FV-F", "fill valve, manual (Discover 100089)", "Valve", "fuel", XE - 150, YL + 250, { ref: "est 63", pRating: 1000, seal: "ptfe",
+  hyd: { act: "manual", maker: "Discover", pn: "100089", price: 19.15, seller: "Zoro" }, notes: "1/4 FNPT ball valve, 316 SS, 1,000 psi WOG, PTFE. Fill by syringe while PV-F vents." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+smc("f62", "", "Fill port (SMC 4-4N)", "fuel", XE - 300, YL + 250, "est 62", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 }, notes: "Syringe fill port." });
+parts.at(-1).ports.reverse();
+P("cap64", "", "Fill-port cap (SC-4)", "Fitting", "fuel", XE - 450, YL + 250, { ref: "est 64", hyd: { maker: "Superlok", pn: "SC-4", price: 5.78, seller: OH } },
+  [["Cap", "comp", "1/4", "tube"]]);
+smc("o62", "", "Liquid outlet (SMC 4-4N)", "fuel", XE + 150, YL, "est 62", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+parts.at(-1).ports.reverse();
+P("ff", "", "Ethanol filter, 90 µm (SS-4F-7 + SS-4F-K4-90)", "Filter", "fuel", XE + 300, YL, { ref: "est 65, 66", hyd: { micron: 90, maker: "Swagelok", pn: "SS-4F-7 + SS-4F-K4-90", price: 58.84, seller: "eBay" },
+  notes: "1/4 tube ends, 316 SS. Swap the 7 µm element for the 90 µm one. ~1.8 psi at 29 g/s (sheet)." },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
+smc("m69a", "", "MV-F inlet (SMC 4-4N)", "fuel", XE + 450, YL, "est 69", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+P("mvf", "MV-F", "main ethanol valve, NC solenoid (S301GF16V3BC9)", "Valve", "fuel", XE + 600, YL, { ref: "est 68", pRating: 200, seal: "viton",
+  hyd: { Cv: 0.21, act: "solenoid", normal: "nc", volt: 24, maker: "GC Valves", pn: "S301GF16V3BC9", price: 96.89, seller: "Zoro" },
+  notes: "2-way NC, 24 VDC, 3/32 in, Cv 0.21, MOPD 200 psi DC, Viton, SS. ~6 psi drop at 29 g/s." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
+smc("m69b", "", "MV-F outlet (SMC 4-4N)", "fuel", XE + 750, YL, "est 69", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
+parts.at(-1).ports.reverse();
+P("t70", "", "Manifold PT tee (SFBT 4-4N)", "Fitting", "fuel", XE + 900, YL, { ref: "est 70", hyd: { maker: "Superlok", pn: "SFBT 4-4N", price: 30.71, seller: OH, lead: 14 } },
+  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Branch to PT-F2", "npt", "1/4", "female"]]);
+P("ptf2", "PT-F2", "ethanol manifold PT, 0-300 psi", "Sensor", "fuel", XE + 900, YL + 170, { ref: "est 71", hyd: { range: 300, out: "v45", price: 24.95, seller: "eBay" },
+  notes: "Same listing as PT-F1. Manifold ~86 psig." }, [["Port", "npt", "1/4", "male"]]);
+smc("o72", "", "Injector ethanol inlet (SMC 4-4N)", "fuel", XE + 1050, YL, "est 72", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 }, notes: "ASSUMED 1/4 NPT injector port (TBD)." });
+L("p53b", 1, "i58", 0); L("i58", 1, "x57", 0); L("x57", 1, "rv4", 0); L("x57", 3, "ptf1", 0); L("x57", 2, "h56a", 0); L("h56a", 1, "eth", 0);
+L("eth", 1, "h56b", 0); L("h56b", 1, "t61", 0); L("t61", 2, "h56c", 0); L("h56c", 1, "fvf", 0); L("fvf", 1, "f62", 0); L("f62", 1, "cap64", 0);
+L("t61", 1, "o62", 0); L("o62", 1, "ff", 0); L("ff", 1, "m69a", 0); L("m69a", 1, "mvf", 0); L("mvf", 1, "m69b", 0); L("m69b", 1, "t70", 0);
+L("t70", 2, "ptf2", 0); L("t70", 1, "o72", 0); L("o72", 1, "injf", 0);
+
+// ======================= 7. VALVE GAS (dashed nylon) =======================
+const push = (id, nm, x, y, ref, thread = "1/4") => P(id, "", nm, "Adapter", "press", x, y, { ref, material: "brass", hyd: { maker: "DOT air-brake push fitting", seller: "Amazon" },
+  notes: `Push connector, 1/4 in tube x ${thread} MNPT, DOT brass. N2 only.` }, [["Thread", "npt", thread, "male"], ["Tube", "push", "1/4", "female"]]);
+push("pc0", "Push connector at T2", 1650, Y2 + 150, "row 13");
+P("ptee", "", "Valve-gas union tee (push)", "Fitting", "press", 1050, 700, { ref: "row 13b", material: "brass", hyd: { price: 5.5, seller: "Amazon (2-pack)" },
+  notes: "1/4 in tube push union tee, DOT brass. Splits valve gas to PILOT-A and PILOT-B. Valve gas ~100-112 psig N2 on 1/4 PA12 nylon (SAE J844, row 13d)." },
+  [["Inlet", "push", "1/4", "female"], ["To PILOT-A", "push", "1/4", "female"], ["To PILOT-B", "push", "1/4", "female"]]);
+L("t2", 2, "pc0", 0); L("pc0", 1, "ptee", 0);
+const pilot = (k, tag, y, valve, vx, vy) => {
+  push(`pi${k}`, `Push connector, ${tag} IN`, 1200, y, "row 13");
+  P(`sv${k}`, tag, `pilot, 3-way NC (ASCO 8320G701)`, "Valve", "press", 1350, y, { ref: "row 11b", material: "brass", pRating: 125,
+    hyd: { act: "solenoid", normal: "nc", volt: 24, maker: "ASCO", pn: "8320G701", price: 119, seller: "eBay (new open box)" },
+    notes: `Drives ${valve.toUpperCase().replace("O", "-O")}. 3-way NC, 24 VDC 10.6 W, 125 psi max. Pilot powered = actuator pressurized = valve open; unpowered = exhausts, spring closes the valve (fail-closed).` },
+    [["In (P)", "npt", "1/4", "female"], ["Out (CYL)", "npt", "1/4", "female"], ["Exhaust", "npt", "1/4", "female"]]);
+  push(`pc${k}`, `Push connector, ${tag} CYL`, 1500, y, "row 13");
+  push(`pa${k}`, `Push connector 1/8, ${tag} to actuator`, vx, vy, "row 13a", "1/8");
+  P(`mf${k}`, "", `Muffler, ${tag} exhaust`, "Fitting", "press", 1350, y - 130, { ref: "row 13c", material: "brass", hyd: { price: 1, seller: "Amazon (TAILONZ 10-pack)" },
+    notes: "1/4 MNPT sintered bronze. A clogged muffler slows valve closing." }, [["Thread", "npt", "1/4", "male"]]);
+  L("ptee", k === "a" ? 1 : 2, `pi${k}`, 1); L(`pi${k}`, 0, `sv${k}`, 0); L(`sv${k}`, 1, `pc${k}`, 0); L(`pc${k}`, 1, `pa${k}`, 1);
+  L(`pa${k}`, 0, valve, 2); L(`sv${k}`, 2, `mf${k}`, 0);
+};
+pilot("a", "PILOT-A", 560, "pvo", 1650, 450);
+pilot("b", "PILOT-B", 800, "mvo", XT + 600, YB - 150);
+
+// the N2O supply cylinder goes last so the run tank stays the N2O leg's tank
+P("n2ocyl", "", "N2O supply cylinder, 20 lb siphon (removable)", "Tank", "ox", XT - 1050, YB + 250, { ref: "est 87", material: "tbd", seal: "none", tags: ["removable"],
+  hyd: { price: 250, seller: "Arc3 / Airgas (estimate)" }, notes: "Industrial/USP N2O, CGA-326, no SO2. Removable: connected only to fill the run tank." },
+  [["Valve outlet", "cga326", "326", "female"]]);
+L("cga326", 1, "n2ocyl", 0);
+
+const board = { name: "Ares RDRE feed system, $4k build (2026-12-16)", ox: "n2o", fuel: "ethanol", press: "gn2", meop: 1000, sf: 1.5, pBack: 0, parts, links };
+process.stdout.write(JSON.stringify(board));

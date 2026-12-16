@@ -18,11 +18,14 @@ function PartNode({ data, selected }: NodeProps<PartNodeType>) {
   const at = useMemo(() => anchors(p), [p]);
   const roles = useMemo(() => portRoles(p), [p]);
   const done = data.reviewed === REVIEW.length;
+  const tag = String(p.hyd?.tag ?? ""), ref = String(p.hyd?.ref ?? ""), nm = String(p.hyd?.normal ?? "");
+  const normal = p.category === "Valve" && (nm === "nc" || nm === "no") ? nm : "";
   return (
     <div className={"ic-node" + (selected ? " sel" : "")} aria-label={p.name}>
       <svg viewBox="0 0 48 48" width={SIZE} height={SIZE} dangerouslySetInnerHTML={{ __html: svg }} />
       {data.level !== "ok" && <span className="ic-badge" style={{ background: COL[data.level] }}>!</span>}
       {done && <span className="ic-done" title="Reviewed">✓</span>}
+      {(tag || ref || normal) && <div className="ic-tag">{tag && <b>{tag}</b>}{normal && <i className={normal}>{normal.toUpperCase()}</i>}{ref && <small>{ref}</small>}</div>}
       <div className="ic-name"><b>{p.name}</b>{p.source === "ai" && <small>AI, verify</small>}</div>
       {p.ports.map((pt) => {
         const q = at.get(pt.id) ?? [0, 24], s = sideOf(q), role = roles.get(pt.id) ?? "any";

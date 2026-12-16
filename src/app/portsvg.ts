@@ -20,6 +20,7 @@ export const PORT_SVG: Record<string, string> = {
   vcr: `<path d="M2 9h8v6H2zM14 9h8v6h-8z"/><path d="M12 6v12" stroke-width="2.2"/>${thin("M6 6v12M18 6v12")}${lbl("FACE")}`,
   // cylinder valve nut with a round-nosed nipple
   cga580: `<path d="M3 12l2.2-4.5h4.6L12 12l-2.2 4.5H5.2z"/><path d="M12 10h7v4h-7"/><path d="M19 10a2 2 0 0 1 0 4"/>${lbl("CGA 580")}`,
+  cga326: `<path d="M3 12l2.2-4.5h4.6L12 12l-2.2 4.5H5.2z"/><path d="M12 10h7v4h-7"/><path d="M19 10a2 2 0 0 1 0 4"/>${lbl("CGA 326")}`,
   // plastic tube pushed into a collet that bites it
   push: `<path d="M1 10.5h11M1 13.5h11"/><path d="M12 6h9v12h-9z"/><path d="M12 8l3 2.5M12 16l3-2.5"/><path d="M5 8.5l2 3.5-2 3.5" stroke-width="1.2"/>${lbl("PUSH")}`,
   // two tube ends butt welded: the filled bead is the weld

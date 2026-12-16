@@ -2,7 +2,7 @@
 // Inputs live in part.hyd (numbers or text). Keys marked "calc" feed the solvers.
 import { FLUIDS } from "../physics.ts";
 import { fluidFor, type Service } from "../compat.ts";
-import { gasCvRequired, chokedOrificeScfm, PATM } from "../coldflow.ts";
+import { gasCvRequired, chokedOrificeScfm, gasNeed, PATM } from "../coldflow.ts";
 import type { SystemResult } from "../system.ts";
 import type { AppBoard, AppPart } from "./model.ts";
 
@@ -13,6 +13,7 @@ const S = (k: string, label: string, opts: Record<string, string>, calc?: boolea
 
 /** Every part: sourcing and test values. */
 export const GENERAL: Field[] = [
+  T("tag", "Tag"), T("ref", "Sheet ref"),
   T("maker", "Manufacturer"), T("pn", "Part number"),
   S("status", "Status", { "": "Not set", idea: "Considering", quoted: "Quoted", ordered: "Ordered", received: "Received", tested: "Arrival tested", installed: "Installed" }),
   N("price", "Price", "$"), T("seller", "Seller"), N("lead", "Lead time", "days"),
@@ -26,7 +27,7 @@ export const FAMILY: Record<string, Field[]> = {
   Tank: [N("P", "Pressure, full or now", "psig", true), N("Pmin", "Lowest usable (swap)", "psig", true), N("vol", "Volume", "L"),
     N("fill", "Fill level", "%"), N("ullage", "Ullage", "%"), S("dip", "Dip tube", { "": "Not set", yes: "Yes", no: "No" }), T("spec", "Spec / DOT rating")],
   Regulator: [N("setP", "Set pressure, flowing", "psig", true), N("lockup", "Lock-up", "psig", true), N("outMax", "Outlet range top", "psig", true),
-    CV, N("flow", "Rated flow", "scfm", true), N("need", "Needed flow if legs unsolved", "scfm", true),
+    CV, N("flow", "Rated flow", "scfm", true), N("need", "Needed flow (overrides the leg solve)", "scfm", true),
     S("feeds", "Feeds tank", { "": "Not set", ox: "Oxidizer tank", fuel: "Fuel tank", both: "Both tanks" }, true),
     N("droop", "Droop at rated flow", "psi"), N("spe", "Supply pressure effect", "psi per 100 psi"), N("creep", "Creep", "psi/min"),
     S("vent", "Venting", { "": "Not set", self: "Self-venting", non: "Non-venting" }), S("stages", "Stages", { "": "Not set", "1": "Single", "2": "Dual" })],
@@ -37,7 +38,7 @@ export const FAMILY: Record<string, Field[]> = {
   "Relief / burst": [N("setP", "Set / burst pressure", "psig", true), N("cap", "Relief capacity", "scfm", true), N("reseat", "Reseat pressure", "psig"),
     N("blowdown", "Blowdown", "%"), T("ventTo", "Vents to")],
   Orifice: [N("d", "Bore", "in", true), N("Cd", "Discharge coefficient Cd", "", true), N("thk", "Plate thickness", "in")],
-  Sensor: [S("kind", "Measures", { "": "Pressure", T: "Temperature", F: "Flow", L: "Level" }), N("range", "Range top", "psig"), N("acc", "Accuracy", "% FS"),
+  Sensor: [S("kind", "Measures", { "": "Pressure", T: "Temperature", F: "Flow", L: "Level", W: "Weight (load cell)" }), N("range", "Range top", "psig"), N("acc", "Accuracy", "% FS"),
     S("out", "Output", { "": "Not set", v45: "0.5–4.5 V", ma: "4–20 mA", mv: "mV/V bridge", v5: "0–5 V", tc: "Thermocouple" }), N("resp", "Response time", "ms"), N("exc", "Excitation", "V")],
   Tube: [N("id", "Inner diameter", "in", true), N("len", "Length", "ft", true), N("od", "Outer diameter", "in"), N("wall", "Wall", "in"), N("bendR", "Min bend radius", "in")],
   Hose: [N("id", "Inner diameter", "in", true), N("len", "Length", "ft", true), T("liner", "Liner"), N("bendR", "Min bend radius", "in")],
@@ -79,8 +80,7 @@ export function partOutputs(B: AppBoard, R: SystemResult | null, p: AppPart): Ro
       const set = n(p, "setP"), top = n(p, "outMax"), lock = n(p, "lockup");
       if (set && top) rows.push(["Set point in range", `${Math.round((100 * set) / top)}%`]);
       if (set && lock) rows.push(["Lock-up rise", f0(lock - set, "psi")]);
-      const feeds = p.hyd?.feeds as string | undefined, legs = R?.cold.legs;
-      const q = legs && feeds ? (feeds === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[feeds as "ox" | "fuel"]?.scfm) || n(p, "need") : n(p, "need");
+      const q = R ? gasNeed(p, R.cold.legs).q : n(p, "need");
       if (q) rows.push(["Gas flow needed", f0(q, "scfm", 1)]);
       const sw = R?.cold.pSwap;
       if (q && set && sw && isFinite(sw)) rows.push(["Cv needed at swap", f0(gasCvRequired(q, sw + PATM, set + PATM), "", 3)]);

@@ -14,10 +14,12 @@ import { blank, runChecks, levelOf, reviewed, loadLocal, saveLocal, use, uid, CO
 
 const nodeTypes = { part: PartNode };
 const edgeTypes = { tube: TubeEdge };
-/** Line weight by tube size, after the P&ID reference: 1/4 dotted, 3/8 solid, 1/2 thick. */
-const WEIGHT: [number, number, string | undefined][] = [[0.2, 1.6, "2 3"], [0.3, 1.8, "3 3"], [0.45, 3, undefined], [0.7, 5, undefined], [99, 7, undefined]];
+/** Line style from the feed spec of 2026-12-16: weight by tube OD, propellant lines heavier than N2 gas, valve gas (nylon) dashed. */
 const SIZE_IN: Record<string, number> = { "1/8": 0.125, "-2": 0.125, "3/16": 0.1875, "-3": 0.1875, "1/4": 0.25, "-4": 0.25, "3/8": 0.375, "-6": 0.375, "1/2": 0.5, "-8": 0.5, "3/4": 0.75, "-12": 0.75, "1": 1 };
-const weight = (od: number | undefined) => { const w = WEIGHT.find(([m]) => (od ?? 0.375) <= m)!; return { w: w[1], dash: w[2] }; };
+const weight = (od: number | undefined, side: string, material?: string) => {
+  const base = [[0.15, 1.1], [0.3, 1.6], [0.4, 2.4], [0.6, 3.2], [99, 4.2]].find(([m]) => (od ?? 0.25) <= m)![1];
+  return { w: side === "ox" || side === "fuel" ? base * 1.6 : base, dash: material === "nylon" ? "6 4" : undefined };
+};
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 function Board() {
@@ -124,7 +126,7 @@ function Board() {
       const fwd = !r || r.up === l.a.part, s = fwd ? l.a : l.b, t = fwd ? l.b : l.a;
       const side = r?.side ?? byId.get(l.a.part)?.service ?? "none", color = LINE[side] ?? LINE.none;
       const port = byId.get(l.a.part)?.ports.find((q) => q.id === l.a.port);
-      const { w, dash } = weight(l.tube?.od ?? SIZE_IN[port?.size ?? ""]);
+      const { w, dash } = weight(l.tube?.od ?? SIZE_IN[port?.size ?? ""], side, l.tube?.material);
       return { id: l.id, type: "tube", source: s.part, sourceHandle: s.port, target: t.part, targetHandle: t.port, selected: sel?.t === "link" && sel.id === l.id,
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }, data: { color, w, dash, level: lv, tube: !!l.tube } };
     });

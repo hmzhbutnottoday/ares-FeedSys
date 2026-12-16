@@ -60,7 +60,7 @@ export function iconKey(p: AppPart): string {
   }
 }
 export function iconSvg(p: AppPart) {
-  const k = iconKey(p), tx = ({ T: "TT", F: "FT", L: "LT" } as Record<string, string>)[String(p.hyd?.kind ?? "")] ?? "PT";
+  const k = iconKey(p), tx = ({ T: "TC", F: "FT", L: "LT", W: "LC" } as Record<string, string>)[String(p.hyd?.kind ?? "")] ?? "PT";
   const c = k === "relief" || k === "mainvalve" ? "" : FILL[p.service] ?? FILL.none;
   return ICONS[k](c, tx);
 }

@@ -220,3 +220,7 @@ button.conn:hover{border-color:var(--acc);background:var(--acc-weak)}
 .cto .pglyph{color:var(--mute)}
 .cto.open{color:var(--red);font-weight:600}
 .hports{display:grid;gap:3px}.hport{display:flex;gap:6px;align-items:center;font-size:12px}.hport .open{color:var(--red);font-weight:600}
+.ic-tag{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:baseline;white-space:nowrap;font-size:11px;line-height:1.1;pointer-events:none}
+.ic-tag b{font-weight:700;font-size:12px}.ic-tag small{color:var(--mute);font-size:10px}
+.ic-tag i{font-style:normal;font-weight:700;font-size:10px;padding:0 3px;border:1px solid currentColor;border-radius:2px}
+.ic-tag i.nc{color:var(--ink)}.ic-tag i.no{color:var(--amb-ink)}

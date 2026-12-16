@@ -50,6 +50,9 @@ export const STANDARDS: Record<string, { name: string; sizes: string[]; genders:
   cga580: { name: "CGA-580 cylinder connection (inert gas)", sizes: ["580"], genders: ["male", "female"],
     seal: "Nipple seats in the cylinder valve outlet",
     procedure: ["Check the cylinder is nitrogen, argon or helium: CGA-580 is for inert gases only.", "Inspect the nipple seat and the valve outlet for nicks and dirt; replace the nipple O-ring if it has one.", "No tape or sealant: the seat seals.", "Thread the nut on by hand, then snug with a wrench. Do not over-torque.", "Open the cylinder valve slowly, standing to the side, and leak check."] },
+  cga326: { name: "CGA-326 cylinder connection (nitrous oxide)", sizes: ["326"], genders: ["male", "female"],
+    seal: "Nipple seats in the cylinder valve outlet",
+    procedure: ["Check the cylinder is nitrous oxide: CGA-326 is for N2O (racing N2O may come as CGA-660 with SO2: don't use it).", "Inspect the nipple seat and the valve outlet for nicks, dirt and oil; keep it oxygen clean.", "No tape or sealant: the seat seals.", "Thread the nut on by hand, then snug with a wrench. Do not over-torque.", "Open the cylinder valve slowly, standing to the side, and leak check."] },
   push: { name: "Push-to-connect (DOT air brake)", sizes: ["5/32", "1/4", "3/8", "1/2"], genders: ["female", "tube"],
     seal: "O-ring and collet grip the tube",
     procedure: ["Use plastic tube of the matching OD (e.g. SAE J844 nylon) only.", "Cut the tube square with a tube cutter; no burrs or flats.", "Push the tube in firmly until it bottoms past the O-ring.", "Tug test: pull back on the tube, it must not move.", "To release, push the collet in and pull the tube out. Leak check with snoop."] },
@@ -62,7 +65,7 @@ export const STANDARDS: Record<string, { name: string; sizes: string[]; genders:
 
 export const MATERIALS: Record<string, string> = {
   ss316: "316 stainless", ss304: "304 stainless", ss303: "303 stainless", al6061: "6061 aluminum", brass: "Brass",
-  carbon: "Carbon steel", monel: "Monel", inconel: "Inconel", copper: "Copper", nylon: "Nylon / plastic",
+  carbon: "Carbon steel", monel: "Monel", inconel: "Inconel", copper: "Copper", nylon: "Nylon / plastic", tbd: "Not specified yet",
 };
 export const SEALS: Record<string, string> = {
   tbd: "Not entered", none: "None / metal", ptfe: "PTFE", pctfe: "PCTFE (Kel-F)", fkm: "FKM (Viton)", buna: "Buna-N (NBR)",
@@ -116,7 +119,7 @@ export function partFlags(p: Part, b: Board, linked: Set<string>): Flag[] {
     if (fl.oxidizer && !p.tags.some((t) => /o2.?clean|oxygen.?clean/i.test(t)))
       out.push({ level: "warn", msg: `Oxidizer service: not tagged "O2 clean". Clean for oxygen service and use no hydrocarbon lubricants.` });
   } else if (p.service === "none") out.push({ level: "warn", msg: "No service set (ox, fuel or pressurant), so fluid checks are skipped." });
-  for (const pt of p.ports) if (!linked.has(p.id + "/" + pt.id)) out.push({ level: "warn", msg: `Port "${pt.name}" is open: cap or plug it, or connect it.` });
+  for (const pt of p.ports) if (!linked.has(p.id + "/" + pt.id) && !/to atmosphere/i.test(pt.name)) out.push({ level: "warn", msg: `Port "${pt.name}" is open: cap or plug it, or connect it.` });
   return out;
 }
 
@@ -166,7 +169,7 @@ export function linkCheck(pa: Part, a: Port, pb: Part, b: Port, board: Board, tu
     }
   }
   // service and material across the joint
-  if (pa.service !== "none" && pb.service !== "none" && pa.service !== pb.service && !/actuat|pilot port|control port/i.test(a.name + " " + b.name))
+  if (pa.service !== "none" && pb.service !== "none" && pa.service !== pb.service && !/actuat|pilot port|control port/i.test(a.name + " " + b.name) && pa.category !== "Check valve" && pb.category !== "Check valve")
     flags.push({ level: "warn", msg: `Joins ${pa.service} service to ${pb.service} service: check this is intended (e.g. a check valve between pressurant and propellant).` });
   const metals = [pa.material, pb.material];
   if (metals.includes("al6061") && metals.some((m) => ["ss316", "ss304", "brass", "copper", "monel", "inconel"].includes(m)))

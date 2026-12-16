@@ -139,6 +139,15 @@ export function downstream(b: Board, id: string): Set<string> {
   return out;
 }
 
+/** Gas flow a regulator must pass (scfm): the entered "need" wins (a design value, e.g. while N2O is solved single-phase), else the solved leg(s). */
+export function gasNeed(p: Part, legs: { ox: Leg; fuel: Leg }): { q?: number; from: "entered" | "leg" | "none" } {
+  const entered = h(p, "need");
+  if (entered) return { q: entered, from: "entered" };
+  const fe = (p as any).hyd?.feeds as string | undefined;
+  const q = fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : fe === "ox" || fe === "fuel" ? legs[fe].scfm : undefined;
+  return q ? { q, from: "leg" } : { from: "none" };
+}
+
 /** Cold-flow flags per part id, plus leg results. */
 export function coldFlow(b: Board) {
   const flags = new Map<string, Flag[]>();
@@ -162,7 +171,7 @@ export function coldFlow(b: Board) {
       if (lock !== undefined && top && lock > top) add(p.id, { level: "bad", msg: "Lock-up is above the outlet range." });
       if (pFull && p.pRating && p.pRating < pFull) add(p.id, { level: "bad", msg: `Inlet rating ${p.pRating} psig is below the full source pressure ${pFull} psig.` });
       if (!feeds) { add(p.id, { level: "warn", msg: "Set which tank this regulator feeds (ox or fuel) to size it." }); continue; }
-      const q = (feeds === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[feeds as "ox" | "fuel"]?.scfm) || h(p, "need");
+      const q = gasNeed(p, legs).q;
       if (!q) { add(p.id, { level: "warn", msg: `The ${feeds} leg isn't solved yet, so the needed gas flow is unknown. Enter it under "Needed flow".` }); continue; }
       if (pSwap && isFinite(pSwap)) {
         const need = gasCvRequired(q, pSwap + PATM, set + PATM);
@@ -179,7 +188,7 @@ export function coldFlow(b: Board) {
       const hi = chokedOrificeScfm(d, pFull + PATM), lo = chokedOrificeScfm(d, (isFinite(pSwap) ? pSwap : pFull) + PATM);
       add(p.id, { level: "ok", msg: `Choked flow ${lo.toFixed(0)} to ${hi.toFixed(0)} scfm between swap and full cylinder.` });
       const down = downstream(b, p.id);
-      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator" && down.has(r.id)).map((r) => { const fe = (r as any).hyd?.feeds; return ((fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[fe as "ox" | "fuel"]?.scfm) || h(r, "need")) ?? 0; }));
+      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator" && down.has(r.id)).map((r) => gasNeed(r, legs).q ?? 0));
       if (need && lo < need) add(p.id, { level: "bad", msg: `At the swap point it passes only ${lo.toFixed(1)} scfm but the run needs ${need.toFixed(1)}: it will starve the regulator.` });
       for (const r of b.parts.filter((x) => x.category === "Relief / burst" && x.service === "press" && down.has(x.id))) {
         const cap = h(r, "cap");
