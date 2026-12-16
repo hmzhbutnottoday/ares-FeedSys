@@ -36,6 +36,17 @@ export function fieldOf(msg: string, p?: AppPart): string {
 }
 
 let hlTimer = 0;
+/** Scroll the side panel to an element and flash it. */
+export function focusSel(selector: string) {
+  const el = document.querySelector<HTMLElement>(`.pane ${selector}`);
+  if (!el) return false;
+  document.querySelectorAll(".pane .hl").forEach((x) => x.classList.remove("hl"));
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.classList.add("hl");
+  clearTimeout(hlTimer);
+  hlTimer = window.setTimeout(() => el.classList.remove("hl"), 2600);
+  return true;
+}
 /** Scroll the spec sheet to a field and flash it. Falls back to the flag's own row under Checks. */
 export function focusField(field: string, flagIdx?: number) {
   const pane = document.querySelector(".pane");

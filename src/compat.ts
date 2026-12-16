@@ -12,11 +12,15 @@ export interface Part {
   material: string; seal: string; pRating: number; tMin: number | null; tMax: number | null;
   service: Service; ports: Port[]; notes?: string; source?: "manual" | "catalog" | "ai";
   x: number; y: number;
+  /** Value edits, oldest first (see history.ts). */
+  hist?: Edit[];
 }
+/** One logged value change: when, which field ("hyd.setP", "port.<id>.size", ...), old and new value. */
+export interface Edit { t: number; f: string; from: unknown; to: unknown }
 /** A tube between two ports. Sizes in inches, length in feet, roughness in micrometres. */
 export interface Tube { od?: number; wall?: number; material?: string; len?: number; bends?: number; bendR?: number; rough?: number; ends?: string }
 /** A connection: a joint at each end plus the tube between them. Flow runs from a to b. */
-export interface Link { id: string; a: { part: string; port: string }; b: { part: string; port: string }; tube?: Tube }
+export interface Link { id: string; a: { part: string; port: string }; b: { part: string; port: string }; tube?: Tube; hist?: Edit[] }
 export interface Board {
   name: string; ox: string; fuel: string; press: string; meop: number; sf: number; meopBy?: Partial<Record<Service, number>>;
   /** Highest static pressure each part sees, from the wiring (overrides the side MEOP). */

@@ -7,6 +7,7 @@ import PartNode, { type PartNodeType } from "./PartNode.tsx";
 import TubeEdge, { type TubeEdgeType } from "./TubeEdge.tsx";
 import { HoverCard } from "./Sheet.tsx";
 import { useSize, Splitter } from "./Split.tsx";
+import { recordEdits } from "../history.ts";
 import { MenuBar, Toolstrip, FileTree, Messages, StatusBar, Icon, docSlug } from "./Shell.tsx";
 import { LINE, portRoles } from "./icons.ts";
 import Panel, { type Tab } from "./Panel.tsx";
@@ -56,10 +57,10 @@ function Board() {
   /** Change the board. snap=true records an undo step now; otherwise one step per burst of typing. */
   const mutate = useCallback((fn: (b: AppBoard) => void, snap: boolean | "skip" = false) => {
     setB((prev) => {
-      if (snap === "skip") { const next = clone(prev); fn(next); return next; }
+      if (snap === "skip") { const next = clone(prev); fn(next); recordEdits(prev, next); return next; }
       if (snap || typing.current === null) { hist.current.push(JSON.stringify(prev)); if (hist.current.length > 100) hist.current.shift(); }
       if (!snap) { if (typing.current) clearTimeout(typing.current); typing.current = window.setTimeout(() => (typing.current = null), 800); }
-      const next = clone(prev); fn(next); return next;
+      const next = clone(prev); fn(next); recordEdits(prev, next); return next;
     });
   }, []);
   const undo = useCallback(() => { const h = hist.current.pop(); if (h) { setB(JSON.parse(h)); setRev((r) => r + 1); } }, []);
@@ -219,7 +220,7 @@ function Board() {
           </div>
         </section>
         <Splitter dir="col" value={rw} set={setRw} init={rw0} sign={-1} label="Resize spec sheet panel" />
-        <Panel B={B} C={C} sel={sel} tab={tab} rev={rev} cloud={cloud} setTab={setTab} select={select} mutate={mutate} place={place} load={load} status={status} />
+        <Panel B={B} C={C} sel={sel} tab={tab} rev={rev} cloud={cloud} setTab={setTab} select={select} mutate={mutate} place={place} load={load} status={status} refresh={() => setRev((r) => r + 1)} />
       </main>
       <StatusBar msg={msg} cloud={cloud} C={C} sel={sel} B={B} />
     </div>

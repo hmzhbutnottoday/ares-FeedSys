@@ -83,7 +83,7 @@ a{color:var(--acc)}
 .mtable{overflow:auto;flex:1}
 .mrow{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 6px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:#fff;font-weight:400;padding:5px 8px;min-height:0;font-size:12px}
 .mrow:hover{background:var(--hover)}
-.mrow i{grid-row:span 2;font-style:normal;font-weight:700;width:16px;height:16px;border-radius:50%;color:#fff;font-size:10px;line-height:16px;text-align:center;margin-top:1px}
+.mrow i{grid-row:span 2;font-style:normal;font-weight:700;width:16px;height:16px;border-radius:2px;color:#fff;font-size:10px;line-height:16px;text-align:center;margin-top:1px}
 .mrow.bad i{background:var(--red)}.mrow.warn i{background:var(--amb)}
 .mrow b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mrow span{color:var(--mute)}
@@ -147,8 +147,8 @@ textarea.notes{font:inherit;font-size:14px;min-height:56px}
 .ic-node svg{display:block;overflow:visible}
 .ic-node.sel::before{content:"";position:absolute;inset:-6px;border:1.5px dashed var(--acc);border-radius:4px;pointer-events:none}
 .ic-node:hover::after{content:"";position:absolute;inset:-6px;background:rgba(31,95,191,.06);border-radius:4px;pointer-events:none}
-.ic-badge{position:absolute;right:-8px;top:-8px;width:16px;height:16px;border-radius:50%;color:#fff;font:700 11px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
-.ic-done{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--grn);color:#fff;font:700 10px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.ic-badge{position:absolute;right:-8px;top:-8px;width:16px;height:16px;border-radius:2px;color:#fff;font:700 11px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.ic-done{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:2px;background:var(--grn);color:#fff;font:700 10px/16px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
 .ic-name{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:170px;text-align:center;font-size:12px;line-height:1.2;pointer-events:none}
 .ic-name b{font-weight:600}.ic-name small{display:block;color:var(--amb-ink)}
 .canvas.names .ic-name{display:block}
@@ -158,7 +158,7 @@ textarea.notes{font:inherit;font-size:14px;min-height:56px}
 .ic-node .react-flow__handle.pm:hover,.react-flow__handle.pm.connectingto,.react-flow__handle.pm.connectionindicator:hover{background:var(--acc);width:12px;height:12px}
 .react-flow__handle.pm.valid{background:var(--grn)}
 .react-flow__edge-path{stroke-linecap:butt}
-.eb{position:absolute;pointer-events:all;width:15px;height:15px;border-radius:50%;color:#fff;font:700 10px/15px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;cursor:pointer}
+.eb{position:absolute;pointer-events:all;width:15px;height:15px;border-radius:2px;color:#fff;font:700 10px/15px Inter,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;cursor:pointer}
 .react-flow__controls{box-shadow:none;border:1px solid var(--line)}
 .react-flow__controls button{background:#fff;color:var(--ink);border-color:var(--line2);min-height:0;padding:4px;border-radius:0}
 .react-flow__controls button svg{fill:var(--ink)}
@@ -169,7 +169,7 @@ textarea.notes{font:inherit;font-size:14px;min-height:56px}
 .hc h3{font:700 15px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 4px}
 .hc-k{color:var(--acc-ink);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:2px}
 .hc .chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}
-.hc .chip{border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:600;background:var(--head);color:var(--ink)}
+.hc .chip{border-radius:2px;padding:1px 6px;font-size:11px;font-weight:600;letter-spacing:.02em;border:1px solid var(--line);background:var(--head);color:var(--ink)}
 .hc .chip.warn{background:var(--amb);color:var(--ink)}
 .hc dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:0 12px;margin:0}
 .hc dl div{display:contents}
@@ -224,3 +224,16 @@ button.conn:hover{border-color:var(--acc);background:var(--acc-weak)}
 .ic-tag b{font-weight:700;font-size:12px}.ic-tag small{color:var(--mute);font-size:10px}
 .ic-tag i{font-style:normal;font-weight:700;font-size:10px;padding:0 3px;border:1px solid currentColor;border-radius:2px}
 .ic-tag i.nc{color:var(--ink)}.ic-tag i.no{color:var(--amb-ink)}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:320px;overflow:auto}
+.hist li{border-top:1px solid var(--line2);padding-top:4px;display:grid;gap:2px;font-size:12.5px}
+.hist .hl1{display:flex;justify-content:space-between;gap:8px}.hist .hl2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hist s{color:var(--mute)}.hist .hl2 button{margin-left:auto}
+/* hand calc */
+.ib{display:inline-grid;place-items:center;width:15px;height:15px;min-height:0;padding:0;margin-left:6px;border:1px solid var(--acc);border-radius:2px;background:#fff;color:var(--acc);font:italic 700 10px/1 Georgia,serif;vertical-align:1px;cursor:pointer}
+.ib:hover{background:var(--acc);color:#fff}.ib.static{display:inline-grid;cursor:default}
+.calc-h{font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+.calc .eq{margin:0;padding:8px;background:var(--strip);border:1px solid var(--line2);border-radius:2px;font:12.5px/1.5 "SFMono-Regular",Consolas,Menlo,monospace;white-space:pre-wrap;color:var(--ink)}
+.calc .vars{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.calc .vars th{text-align:left;font-size:11px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line2);padding:2px 4px}
+.calc .vars td{padding:2px 4px;border-bottom:1px solid var(--line2);vertical-align:top}.calc .vars .sym{font-family:Georgia,serif;font-style:italic;white-space:nowrap}
+.calc .res{font-weight:700;font-size:13.5px;padding:4px 8px;border-left:3px solid var(--acc);background:var(--acc-weak)}

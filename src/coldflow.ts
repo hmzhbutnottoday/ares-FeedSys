@@ -66,7 +66,7 @@ export interface Leg {
   service: "ox" | "fuel"; ok: boolean; why?: string;
   tank?: Part; injector?: Part; regulator?: Part;
   pTank?: number; mdot?: number; perPsi?: number; scfm?: number;
-  drops?: { id: string; kind: "part" | "tube"; label: string; dpPsi: number; pIn: number; pOut: number; vFts?: number }[]; skipped?: string[];
+  drops?: { id: string; kind: "part" | "tube"; label: string; dpPsi: number; pIn: number; pOut: number; vFts?: number; comps: Component[] }[]; skipped?: string[];
 }
 
 export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
@@ -115,15 +115,15 @@ export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
   // merge bend losses into their tube
   const drops: NonNullable<Leg["drops"]> = [];
   let lastKey = "";
-  for (const d of a.drops) {
+  a.drops.forEach((d, i) => {
     const key = d.label.replace(/:bends$/, "");
     const last = drops[drops.length - 1];
     const g = (pa: number) => pa / PSI - PATM;
-    if (last && lastKey === key) { last.dpPsi += d.dp / PSI; last.pOut = g(d.pOut); continue; }
+    if (last && lastKey === key) { last.dpPsi += d.dp / PSI; last.pOut = g(d.pOut); last.comps.push(comps[i]); return; }
     lastKey = key;
     const [label, kind] = names.get(key) ?? [key, "part"];
-    drops.push({ id: key.replace(/^tube:/, ""), kind, label, dpPsi: d.dp / PSI, pIn: g(d.pIn), pOut: g(d.pOut), vFts: d.velocity !== undefined ? d.velocity / 0.3048 : undefined });
-  }
+    drops.push({ id: key.replace(/^tube:/, ""), kind, label, dpPsi: d.dp / PSI, pIn: g(d.pIn), pOut: g(d.pOut), vFts: d.velocity !== undefined ? d.velocity / 0.3048 : undefined, comps: [comps[i]] });
+  });
   return { ...L, ok: true, pTank, mdot, perPsi: mdot > 0 ? (m2 - mdot) / mdot : 0, scfm: requiredGasScfm(mdot, f.rho, pTank), drops, skipped };
 }
 
