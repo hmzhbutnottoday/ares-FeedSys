@@ -96,6 +96,8 @@ function Board() {
         if (s.exists) {
           // a saved board can point at a board file shipped with the page ({ load: "boards/x.json" }); it is saved over on the next change
           const dt = s.data(), file = typeof dt.load === "string" && /^[\w\-/]+\.json$/.test(dt.load) ? dt.load : null;
+          // keep the board that the file replaces: copy it to boards/backup-<file name> before it is saved over
+          if (file && typeof dt.board === "string") await d.doc("boards/backup-" + file.replace(/^.*\//, "").replace(/\.json$/, "")).set({ board: dt.board, at: dt.at ?? Date.now() }).catch(() => null);
           const o = file ? await fetch(file).then((r) => (r.ok ? r.json() : null)).catch(() => null) : JSON.parse(dt.board);
           if (file && o) saveT.current = window.setTimeout(() => d.doc("boards/main").set({ board: JSON.stringify(o), at: Date.now() }), 1500);
           if (o && Array.isArray(o.parts)) { setB({ ...blank(), ...o }); setRev((r) => r + 1); setTab(o.parts.length ? "sel" : "add"); setTimeout(() => rf.fitView({ padding: 0.15 }), 80); }
