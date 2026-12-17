@@ -37,9 +37,9 @@ P("cyl", "", "N2 cylinder, size 300", "Tank", "press", 0, YS, { ref: "row 1", ma
   hyd: { P: 2640, Pmin: 1600, maker: "Arc3 Gases or Airgas", pn: "NI 300", price: 150, seller: "rented" },
   notes: "Industrial grade, rented. 2,640 psig full; swap at 1,600 psig (RO-1 can't pass 29 scfm below that)." },
   [["Valve outlet", "cga580", "580", "female"]]);
-P("cga", "", "CGA-580 nut + nipple (Western 92 + 15-11)", "Adapter", "press", 150, YS, { ref: "rows 1a, 1b", material: "brass", seal: "none", pRating: 3000,
-  hyd: { maker: "Western Enterprises", pn: "92 nut + 15-11 nipple", price: 23.71 },
-  notes: "Nut: brass, 3,000 psig. Nipple 15-11: brass, 1/4 MNPT x 4-1/2 in, 3,000 psig (not the 15-8). Leak-check at full cylinder pressure." },
+P("cga", "", "CGA-580 nut + nipple (COLIBYOU 5685)", "Adapter", "press", 150, YS, { ref: "rows 1a, 1b", material: "tbd", seal: "none", pRating: 3000, url: "https://www.amazon.com/dp/B06WPBXB89",
+  hyd: { maker: "COLIBYOU", pn: "5685", seller: "Amazon" },
+  notes: "One kit: CGA-580 nut + 3 in nipple, 1/4 MNPT, 3,000 psi. Replaces the Western 92 nut + 15-11 nipple (Claude Jr., Dec 16, from the saved Amazon page). Leak-check at full cylinder pressure." },
   [["Cylinder nut", "cga580", "580", "male"], ["Outlet", "npt", "1/4", "male"]]);
 P("pig", "", "Pigtail hose, 24 in (PF2-4-24)", "Hose", "press", 300, YS, { ref: "row 2", seal: "ptfe", pRating: 3000, url: "https://www.ebay.com/itm/226891532591",
   hyd: { maker: "Western Enterprises", pn: "PF2-4-24", price: 36.43, seller: "eBay (new)", len: 2, liner: "PTFE, SS braid" },
@@ -213,9 +213,9 @@ P("ro2", "RO-2", "orifice 0.016 in (G-16-SS)", "Orifice", "press", 750, Y2, { re
 P("b70b", "", "B-70 adapter, ethanol leg", "Adapter", "press", 900, Y2, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
   hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
   [["Inlet", "npt", "1/4", "male"], ["Outlet to R2", "cga580", "580", "female"]]);
-P("r2", "R2", "regulator (RX WELD 0-600)", "Regulator", "press", 1050, Y2, { ref: "row 9", material: "brass", pRating: 4000,
-  hyd: { setP: 98, outMax: 450, feeds: "fuel", maker: "RX WELD", price: 39.99, seller: "Amazon", stages: "1" },
-  notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). Single-stage piston, CGA-580 in x 1/4 SAE flare out, 4,000 psig in, 0-450 out. Reported creep: 30 min lock-up test before Jan 31." },
+P("r2", "R2", "regulator (RX WELD 0-800, 20220613NR)", "Regulator", "press", 1050, Y2, { ref: "row 9", material: "tbd", pRating: 4000, url: "https://www.amazon.com/dp/B0B3XKBN74",
+  hyd: { setP: 98, outMax: 650, feeds: "fuel", maker: "RX WELD", pn: "20220613NR (0-800 version)", seller: "Amazon", stages: "1" },
+  notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). CGA-580 in x 1/4 SAE male flare out, 4,000 psig in, 0-650 psig delivered. Built-in self re-seating relief, but the maker says it does not protect the downstream system, so RV-2 stays. Reported creep: 30 min lock-up test before Jan 31." },
   [["Inlet nut", "cga580", "580", "male"], ["Outlet", "sae45", "1/4", "male"]]);
 P("ad9a", "", "R2 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "none", pRating: 1400, tMin: -54, tMax: 121,
   hyd: { maker: "Midland", pn: "10441", price: 9.19, seller: "Zoro (pack of 2)" }, notes: "1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Fine on this leg (150 psig max)." },
