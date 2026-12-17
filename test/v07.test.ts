@@ -14,17 +14,17 @@ test("edit history logs a value change and rolls it back", () => {
   const r1 = b.parts.find((p: any) => p.id === "r1");
   r1.hyd.setP = 990;
   recordEdits(a, b, 1000);
-  assert.deepEqual(r1.hist, [{ t: 1000, f: "hyd.setP", from: 966, to: 990 }]);
+  assert.deepEqual(r1.hist, [{ t: 1000, f: "hyd.setP", from: 991, to: 990 }]);
   // typing more in the same field soon after updates the same entry
   const c = structuredClone(b); c.parts.find((p: any) => p.id === "r1").hyd.setP = 995;
   recordEdits(b, c, 1000 + MERGE_MS - 1);
   const h = c.parts.find((p: any) => p.id === "r1").hist;
-  assert.equal(h.length, 1); assert.equal(h[0].to, 995); assert.equal(h[0].from, 966);
+  assert.equal(h.length, 1); assert.equal(h[0].to, 995); assert.equal(h[0].from, 991);
   // roll back
   const d = structuredClone(c), q = d.parts.find((p: any) => p.id === "r1");
   setField(q, h[0].f, h[0].from);
   recordEdits(c, d, 1000 + 2 * MERGE_MS);
-  assert.equal(q.hyd.setP, 966);
+  assert.equal(q.hyd.setP, 991);
   assert.equal(q.hist.length, 2);
 });
 

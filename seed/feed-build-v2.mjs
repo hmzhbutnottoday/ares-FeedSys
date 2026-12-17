@@ -66,8 +66,8 @@ P("b70a", "", "B-70 adapter, N2O leg", "Adapter", "press", 900, Y1, { ref: "row 
   hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
   [["Inlet", "npt", "1/4", "male"], ["Outlet to R1", "cga580", "580", "female"]]);
 P("r1", "R1", "regulator (Harris 8700, 0-2,500 out, 3,000 in)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", seal: "pctfe", pRating: 3000, url: "https://www.ebay.com/itm/168835468596",
-  hyd: { setP: 966, outMax: 2500, Cv: 0.08, need: 29.2, feeds: "ox", maker: "Harris", pn: "8700 (HP8700-2500-580)", price: 224.96, seller: "eBay (used)", stages: "1" },
-  notes: "hmz's pick, replaces the JZWELD. Single-stage, brass body, PCTFE seat, Cv 0.08. CGA-580 inlet (self-venting), 3,000 psig max inlet, 0-2,500 psig delivery, 1/4 FNPT outlet (nameplate + Harris HP8700-2500-580 spec, via Claude Jr.). ~966 psig nominal, set every run from TC-O (~916-1,008). Lock-up not measured yet." },
+  hyd: { setP: 991, outMax: 2500, Cv: 0.08, need: 29.2, feeds: "ox", maker: "Harris", pn: "8700 (HP8700-2500-580)", price: 224.96, seller: "eBay (used)", stages: "1" },
+  notes: "hmz's pick, replaces the JZWELD. Single-stage, brass body, PCTFE seat, Cv 0.08. CGA-580 inlet (self-venting), 3,000 psig max inlet, 0-2,500 psig delivery, 1/4 FNPT outlet (nameplate + Harris HP8700-2500-580 spec, via Claude Jr.). ~991 psig nominal (966 + 25 psi CV-O crack, not re-derived yet), set every run from TC-O. About 40% of the 2,500 range. Lock-up not measured yet." },
   [["Inlet nut", "cga580", "580", "male"], ["Outlet", "npt", "1/4", "female"]]);
 P("x1", "", "R1 outlet connector (SMC 4-4N-S316)", "Adapter", "press", 1275, Y1, { ref: "row X-1",
   hyd: { maker: "Superlok", pn: "SMC 4-4N-S316", price: 7.16, seller: OH }, notes: "316 SS, 1/4 MNPT into R1 x 1/4 tube to the RV-1 union tee. Replaces the flare adapter + SFC connector." },
@@ -84,9 +84,9 @@ const pneu = (id, tag, nm, svc, x, y, notes) => P(id, tag, nm, "Valve", svc, x, 
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Actuator port", "npt", "1/8", "female"]]);
 pneu("pvo", "PV-O", "press valve, NC (SS-43S4-31C + 131SR)", "press", 1650, Y1,
   "Ball valve with pneumatic spring-return actuator, NC, Cv 1.4, 1/4 in, 316 SS, 3,000 psig. Driven by PILOT-A: pilot powered = open; unpowered = spring closes it. Used: solvent flush + dry before N2O.");
-P("cvo", "CV-O", "check valve, 1 psi (SPCV-S-4-1P)", "Check valve", "press", 1800, Y1, { ref: "est 17", pRating: 3000, tags: ["O2 clean"],
-  hyd: { Cv: 0.47, crack: 1, maker: "Superlok", pn: "SPCV-S-4-1P", price: 46.83, seller: OH },
-  notes: "1/4 tube, 1 psi crack, 3,000 psig, Cv 0.47. Flow toward the N2O tank. Reverse seat-leak test on N2 before use." },
+P("cvo", "CV-O", "check valve, 25 psi (SPCV-S-4-25P-S316)", "Check valve", "press", 1800, Y1, { ref: "est 17", pRating: 3000, tags: ["O2 clean"],
+  hyd: { Cv: 0.47, crack: 25, maker: "Superlok", pn: "SPCV-S-4-25P-S316", price: 46.83, seller: OH },
+  notes: "316 SS, 1/4 tube both ends, 25 psi crack, 3,000 psi (OneHydraulics, verified; was the 1 psi SPCV-S-4-1P). Cv 0.47 is from the 1 psi version, not re-checked for this spring. Flow toward the N2O tank. Reverse seat-leak test on N2 before use." },
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
 L("x3", 3, "ro1", 0); L("ro1", 1, "b70a", 0); L("b70a", 1, "r1", 0); L("r1", 1, "x1", 0);
 L("x1", 1, "t16", 0); L("t16", 2, "rv1", 0); L("t16", 1, "pvo", 0); L("pvo", 1, "cvo", 0);
