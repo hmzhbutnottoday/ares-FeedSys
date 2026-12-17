@@ -65,23 +65,19 @@ P("ro1", "RO-1", "orifice 0.040 in (G-40-SS)", "Orifice", "press", 750, Y1, { re
 P("b70a", "", "B-70 adapter, N2O leg", "Adapter", "press", 900, Y1, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
   hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
   [["Inlet", "npt", "1/4", "male"], ["Outlet to R1", "cga580", "580", "female"]]);
-P("r1", "R1", "regulator (JZWELD 0-4,500)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", pRating: 6000, url: "https://www.amazon.com/dp/B0DTT6KLLV",
-  hyd: { setP: 966, outMax: 4500, need: 29.2, feeds: "ox", maker: "JZWELD", seller: "Amazon", stages: "1" },
-  notes: "hmz's pick (more reviews), replaces the SÜA 1C008-0013. Single-stage piston, brass, CGA-580 inlet rated 6,000 psig, 0-4,500 psig outlet range, 1/4 flare outlet: the listing does not say 45° or 37° (hmz: most likely SAE 45°), confirm with the seller. ~966 psig nominal, set every run from TC-O (~916-1,008), about 21% of the range so the knob is coarse. Lock-up not measured yet." },
-  [["Inlet nut", "cga580", "580", "male"], ["Outlet (flare angle unconfirmed)", "sae45", "1/4", "male"]]);
-P("ad14", "", "R1 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y1, { ref: "est 14", material: "brass", seal: "none", pRating: 1400, tags: ["F1 open issue"],
-  hyd: { maker: "Midland", pn: "10441", price: 0, seller: "Zoro (spare from row 9a)" },
-  notes: "F1: flare ~1,400 psi limit, open issue. 1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Set RV-1 ~1,200 psig so full-flow relief stays below it (sheet)." },
-  [["Flare inlet", "sae45", "1/4", "female"], ["Outlet", "npt", "1/4", "male"]]);
-P("c15", "", "R1 outlet connector (SFC 4-4N)", "Adapter", "press", 1350, Y1, { ref: "est 15", url: "https://www.onehydraulics.com/products/sfc-4-4n",
-  hyd: { maker: "Superlok", pn: "SFC 4-4N", price: 10.92, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 FNPT." },
-  [["Inlet", "npt", "1/4", "female"], ["Tube outlet", "comp", "1/4", "female"]]);
+P("r1", "R1", "regulator (Harris 8700, 0-2,500 out, 3,000 in)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", seal: "pctfe", pRating: 3000, url: "https://www.ebay.com/itm/168835468596",
+  hyd: { setP: 966, outMax: 2500, Cv: 0.08, need: 29.2, feeds: "ox", maker: "Harris", pn: "8700 (HP8700-2500-580)", price: 224.96, seller: "eBay (used)", stages: "1" },
+  notes: "hmz's pick, replaces the JZWELD. Single-stage, brass body, PCTFE seat, Cv 0.08. CGA-580 inlet (self-venting), 3,000 psig max inlet, 0-2,500 psig delivery, 1/4 FNPT outlet (nameplate + Harris HP8700-2500-580 spec, via Claude Jr.). ~966 psig nominal, set every run from TC-O (~916-1,008). Lock-up not measured yet." },
+  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "npt", "1/4", "female"]]);
+P("x1", "", "R1 outlet connector (SMC 4-4N-S316)", "Adapter", "press", 1275, Y1, { ref: "row X-1",
+  hyd: { maker: "Superlok", pn: "SMC 4-4N-S316", price: 7.16, seller: OH }, notes: "316 SS, 1/4 MNPT into R1 x 1/4 tube to the RV-1 union tee. Replaces the flare adapter + SFC connector." },
+  [["Thread into R1", "npt", "1/4", "male"], ["Tube outlet", "comp", "1/4", "female"]]);
 P("t16", "", "RV-1 union tee (SUT-4)", "Fitting", "press", 1500, Y1, { ref: "est 16", hyd: { maker: "Superlok", pn: "SUT-4", price: 21, seller: OH, lead: 14 },
   notes: "1/4 tube union tee, 316 SS. Short tube stub from the branch into RV-1." },
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Branch to RV-1", "comp", "1/4", "female"]]);
 P("rv1", "RV-1", "relief, set TBD (SRVH-S-4)", "Relief / burst", "press", 1500, Y1 + 150, { ref: "rows 10, 10a", pRating: 6000, url: "https://www.onehydraulics.com/products/srvh-s-4",
   hyd: { maker: "Superlok", pn: "SRVH-S-4 + SRVH-KIT-P spring", price: 125.88, seller: OH },
-  notes: "Set TBD, ~1,150-1,300 psig (F1). Vents to atmosphere. 316 SS, 6,000 psig, orifice 4.8 mm; Cv and relief capacity not published. Purple spring 750-1,500 psig." },
+  notes: "Set TBD (the old ~1,150-1,300 psig range was picked to protect the flare adapter, now gone). Vents to atmosphere. 316 SS, 6,000 psig, orifice 4.8 mm; Cv and relief capacity not published. Purple spring 750-1,500 psig." },
   [["Inlet", "comp", "1/4", "female"]]);
 const pneu = (id, tag, nm, svc, x, y, notes) => P(id, tag, nm, "Valve", svc, x, y, { ref: "row 11", pRating: 3000, tags: ["O2 clean before use"], url: "https://www.ebay.com/itm/127088156845",
   hyd: { Cv: 1.4, act: "pneumatic", normal: "nc", pAct: 80, maker: "Swagelok / Whitey", pn: "SS-43S4-31C + 131SR", price: 99.51, seller: "eBay (used)" }, notes },
@@ -92,8 +88,8 @@ P("cvo", "CV-O", "check valve, 1 psi (SPCV-S-4-1P)", "Check valve", "press", 180
   hyd: { Cv: 0.47, crack: 1, maker: "Superlok", pn: "SPCV-S-4-1P", price: 46.83, seller: OH },
   notes: "1/4 tube, 1 psi crack, 3,000 psig, Cv 0.47. Flow toward the N2O tank. Reverse seat-leak test on N2 before use." },
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
-L("x3", 3, "ro1", 0); L("ro1", 1, "b70a", 0); L("b70a", 1, "r1", 0); L("r1", 1, "ad14", 0); L("ad14", 1, "c15", 0);
-L("c15", 1, "t16", 0); L("t16", 2, "rv1", 0); L("t16", 1, "pvo", 0); L("pvo", 1, "cvo", 0);
+L("x3", 3, "ro1", 0); L("ro1", 1, "b70a", 0); L("b70a", 1, "r1", 0); L("r1", 1, "x1", 0);
+L("x1", 1, "t16", 0); L("t16", 2, "rv1", 0); L("t16", 1, "pvo", 0); L("pvo", 1, "cvo", 0);
 
 // ======================= 3. N2O RUN TANK =======================
 const XT = 2400;

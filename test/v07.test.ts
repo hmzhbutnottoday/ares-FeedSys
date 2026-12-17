@@ -45,7 +45,7 @@ test("v2 board: wired, no red flags, both legs solve", () => {
   const B = board(), C = runChecks(B);
   const bad = [...C.parts.values(), ...[...C.links.values()].map((x) => x.flags)].flat().filter((f) => f.level === "bad");
   assert.deepEqual(bad, []);
-  assert.equal(B.parts.length, 101);
+  assert.equal(B.parts.length, 100);
   assert.ok(C.cold!.legs.ox.ok && C.cold!.legs.fuel.ok);
 });
 
