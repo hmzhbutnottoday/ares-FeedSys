@@ -4,6 +4,8 @@ import {
   type Node, type Edge, type NodeChange, type Connection, type IsValidConnection,
 } from "@xyflow/react";
 import PartNode, { type PartNodeType } from "./PartNode.tsx";
+import ZoneNode, { ZONE_COLORS, partsIn, type ZoneNodeType } from "./ZoneNode.tsx";
+import type { Group } from "../compat.ts";
 import TubeEdge, { type TubeEdgeType } from "./TubeEdge.tsx";
 import { HoverCard } from "./Sheet.tsx";
 import { useSize, Splitter } from "./Split.tsx";
@@ -13,7 +15,9 @@ import { LINE, portRoles } from "./icons.ts";
 import Panel, { type Tab } from "./Panel.tsx";
 import { blank, runChecks, levelOf, reviewed, loadLocal, saveLocal, use, uid, COL, type AppBoard, type AppPart, type Sel } from "./model.ts";
 
-const nodeTypes = { part: PartNode };
+const nodeTypes = { part: PartNode, zone: ZoneNode };
+const ZID = "zone:"; // group node ids, kept apart from part ids
+const inside = partsIn;
 const edgeTypes = { tube: TubeEdge };
 /** Line style from the feed spec of 2026-12-16: weight by tube OD, propellant lines heavier than N2 gas, valve gas (nylon) dashed. */
 const SIZE_IN: Record<string, number> = { "1/8": 0.125, "-2": 0.125, "3/16": 0.1875, "-3": 0.1875, "1/4": 0.25, "-4": 0.25, "3/8": 0.375, "-6": 0.375, "1/2": 0.5, "-8": 0.5, "3/4": 0.75, "-12": 0.75, "1": 1 };
@@ -111,16 +115,34 @@ function Board() {
   // ---------- checks and React Flow nodes/edges ----------
   const C = useMemo(() => runChecks(B), [B]);
   const [nodes, setNodes] = useState<Node[]>([]);
+  const resizeZone = useCallback((id: string, r: { x: number; y: number; width: number; height: number }) => mutate((b) => {
+    const g = b.groups?.find((x) => x.id === id); if (g) Object.assign(g, { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
+  }, true), [mutate]);
+  /** While a group is dragged: the parts inside it and where they started. */
+  const zdrag = useRef<{ id: string; x: number; y: number; members: { id: string; x: number; y: number }[] } | null>(null);
+  const addGroup = useCallback(() => {
+    const el = document.querySelector(".canvas")!.getBoundingClientRect();
+    const c = rf.screenToFlowPosition({ x: el.left + el.width / 2, y: el.top + el.height / 2 });
+    const colors = Object.keys(ZONE_COLORS), n = B.groups?.length ?? 0;
+    const g: Group = { id: uid(), name: "Group " + (n + 1), color: colors[(n + 1) % colors.length], x: Math.round(c.x - 240), y: Math.round(c.y - 160), w: 480, h: 320 };
+    mutate((b) => { (b.groups ??= []).push(g); }, true);
+    select({ t: "group", id: g.id });
+    status("Group added. Drag its name bar to move it, drag the corner handles to size it over the parts you want.");
+  }, [B.groups, mutate, rf, select, status]);
   useEffect(() => {
     setNodes((prev) => {
       const old = new Map(prev.map((n) => [n.id, n]));
-      return B.parts.map((p): PartNodeType => ({
+      const zones = (B.groups ?? []).map((g): ZoneNodeType => ({
+        ...(old.get(ZID + g.id) as ZoneNodeType | undefined), id: ZID + g.id, type: "zone", position: { x: g.x, y: g.y }, width: g.w, height: g.h,
+        zIndex: -1, dragHandle: ".zone-h", data: { g, count: inside(g, B.parts).length, onResize: resizeZone }, selected: sel?.t === "group" && sel.id === g.id,
+      }));
+      return [...zones, ...B.parts.map((p): PartNodeType => ({
         ...(old.get(p.id) as PartNodeType | undefined), id: p.id, type: "part", position: { x: p.x, y: p.y },
         data: { part: p, level: levelOf(C.parts.get(p.id)), reviewed: reviewed(p), linked: B.links.flatMap((l) => [l.a, l.b]).filter((e) => e.part === p.id).map((e) => e.port) },
         selected: sel?.t === "part" && sel.id === p.id,
-      }));
+      }))];
     });
-  }, [B, C, sel]);
+  }, [B, C, sel, resizeZone]);
   const edges = useMemo<TubeEdgeType[]>(() => {
     const byId = new Map(B.parts.map((p) => [p.id, p]));
     return B.links.map((l) => {
@@ -166,7 +188,8 @@ function Board() {
       if ((e.key === "Delete" || e.key === "Backspace") && sel) {
         e.preventDefault();
         mutate((b) => {
-          if (sel.t === "part") { b.parts = b.parts.filter((x) => x.id !== sel.id); b.links = b.links.filter((l) => l.a.part !== sel.id && l.b.part !== sel.id); }
+          if (sel.t === "group") b.groups = (b.groups ?? []).filter((g) => g.id !== sel.id);
+          else if (sel.t === "part") { b.parts = b.parts.filter((x) => x.id !== sel.id); b.links = b.links.filter((l) => l.a.part !== sel.id && l.b.part !== sel.id); }
           else b.links = b.links.filter((x) => x.id !== sel.id);
         }, true);
         select(null);
@@ -193,28 +216,53 @@ function Board() {
         <section className="center" aria-label="Board">
           <div className="doctabs"><span className="doctab on"><Icon n="file" s={14} />{docName}</span><span className="doctab-hint">Drag from a port arrow to another part's port, or click one port then the other.</span>
             <span className="doc-tools">
+              <button type="button" className="mini" onClick={addGroup} title="Add a colored box that groups parts; the parts inside move with it">Add group</button>
               <button type="button" className="mini" onClick={() => setMaxBoard((m) => !m)} aria-pressed={maxBoard} title="Hide or show the side panels">{maxBoard ? "Show panels" : "Maximize board"}</button>
               <button type="button" className="mini" onClick={fullScreen} title="Full screen">Full screen</button>
             </span></div>
           <div className={"canvas" + (names ? " names" : "")}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
-            onNodeMouseEnter={(e, n) => !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
-            onNodeMouseMove={(e, n) => !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
+            onNodeMouseEnter={(e, n) => n.type === "part" && !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
+            onNodeMouseMove={(e, n) => n.type === "part" && !dragging.current && setHover({ t: "part", id: n.id, x: e.clientX, y: e.clientY })}
             onNodeMouseLeave={() => setHover(null)}
             onEdgeMouseEnter={(e, ed) => setHover({ t: "link", id: ed.id, x: e.clientX, y: e.clientY })}
             onEdgeMouseMove={(e, ed) => setHover({ t: "link", id: ed.id, x: e.clientX, y: e.clientY })}
             onEdgeMouseLeave={() => setHover(null)}
-            onNodeDragStart={(_, n) => { dragging.current = true; setHover(null); hist.current.push(JSON.stringify(B)); select({ t: "part", id: n.id }); }}
-            onNodeDragStop={(_, __, dragged) => (dragging.current = false, mutate((b) => { for (const n of dragged) { const p = b.parts.find((x) => x.id === n.id); if (p) { p.x = Math.round(n.position.x); p.y = Math.round(n.position.y); } } }, "skip"))}
-            onNodeClick={(_, n) => select({ t: "part", id: n.id })} onEdgeClick={(_, e) => select({ t: "link", id: e.id })} onPaneClick={() => select(null)}
+            onNodeDragStart={(_, n) => {
+              dragging.current = true; setHover(null); hist.current.push(JSON.stringify(B));
+              const g = n.type === "zone" ? B.groups?.find((x) => ZID + x.id === n.id) : undefined;
+              zdrag.current = g ? { id: n.id, x: g.x, y: g.y, members: inside(g, B.parts).map((p) => ({ id: p.id, x: p.x, y: p.y })) } : null;
+              select(g ? { t: "group", id: g.id } : { t: "part", id: n.id });
+            }}
+            onNodeDrag={(_, n) => {
+              const z = zdrag.current; if (!z || z.id !== n.id) return;
+              const dx = n.position.x - z.x, dy = n.position.y - z.y, at = new Map(z.members.map((m) => [m.id, m]));
+              setNodes((ns) => ns.map((m) => { const o = at.get(m.id); return o ? { ...m, position: { x: o.x + dx, y: o.y + dy } } : m; }));
+            }}
+            onNodeDragStop={(_, __, dragged) => {
+              dragging.current = false; const z = zdrag.current; zdrag.current = null;
+              mutate((b) => {
+                for (const n of dragged) {
+                  const g = z && n.id === z.id ? b.groups?.find((x) => ZID + x.id === n.id) : undefined;
+                  if (g && z) {
+                    const dx = Math.round(n.position.x) - z.x, dy = Math.round(n.position.y) - z.y;
+                    g.x = z.x + dx; g.y = z.y + dy;
+                    for (const m of z.members) { const p = b.parts.find((x) => x.id === m.id); if (p) { p.x = m.x + dx; p.y = m.y + dy; } }
+                    continue;
+                  }
+                  const p = b.parts.find((x) => x.id === n.id); if (p) { p.x = Math.round(n.position.x); p.y = Math.round(n.position.y); }
+                }
+              }, "skip");
+            }}
+            onNodeClick={(_, n) => select(n.type === "zone" ? { t: "group", id: n.id.slice(ZID.length) } : { t: "part", id: n.id })} onEdgeClick={(_, e) => select({ t: "link", id: e.id })} onPaneClick={() => select(null)}
             onConnect={onConnect} isValidConnection={isValidConnection} connectionMode={ConnectionMode.Loose}
             connectionLineType={ConnectionLineType.Step} connectionLineStyle={{ stroke: "#1f5fbf", strokeWidth: 2, strokeDasharray: "6 4" }}
             snapToGrid snapGrid={[8, 8]} fitView fitViewOptions={{ padding: 0.15 }} minZoom={0.2} maxZoom={2.5}
             deleteKeyCode={null} proOptions={{ hideAttribution: true }} colorMode="light"
           >
             <Background variant={BackgroundVariant.Lines} gap={24} color="#e8ecf0" bgColor="#ffffff" />
-            <MiniMap pannable zoomable nodeColor={(n) => COL[(n.data as { level: keyof typeof COL }).level]} maskColor="rgba(27,31,36,.06)" style={{ background: "#f6f8fa", width: 170, height: 110 }} />
+            <MiniMap pannable zoomable nodeColor={(n) => (n.type === "zone" ? "rgba(110,119,129,.12)" : COL[(n.data as { level: keyof typeof COL }).level])} maskColor="rgba(27,31,36,.06)" style={{ background: "#f6f8fa", width: 170, height: 110 }} />
             <Controls showInteractive={false} />
           </ReactFlow>
           {B.parts.length === 0 && <div className="empty"><h2>Start your feed system</h2><p>Add parts from the Library on the right, then drag from one port arrow to another to connect them. Hover any icon or line for its Integrated spec sheet.</p></div>}

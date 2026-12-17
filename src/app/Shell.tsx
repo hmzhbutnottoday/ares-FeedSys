@@ -162,7 +162,7 @@ export function Messages({ B, C, select }: { B: AppBoard; C: Checks; select: (s:
 export function StatusBar({ msg, cloud, C, sel, B }: { msg: string; cloud: string; C: Checks; sel: Sel; B: AppBoard }) {
   let nb = 0, nw = 0;
   for (const f of [...C.parts.values(), ...[...C.links.values()].map((x) => x.flags)].flat()) { if (f.level === "bad") nb++; else if (f.level === "warn") nw++; }
-  const s = sel ? (sel.t === "part" ? B.parts.find((p) => p.id === sel.id)?.name : "Connection") : "";
+  const s = sel ? (sel.t === "part" ? B.parts.find((p) => p.id === sel.id)?.name : sel.t === "group" ? "Group: " + (B.groups?.find((g) => g.id === sel.id)?.name ?? "") : "Connection") : "";
   return <footer className="statusbar" role="status">
     <span className="sb-main">{msg || "Ready"}</span>
     {s && <span>Selected: {s}</span>}

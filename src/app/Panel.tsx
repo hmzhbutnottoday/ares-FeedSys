@@ -10,6 +10,7 @@ import { iconSvg, LINE } from "./icons.ts";
 import { ReviewBar, focusSel } from "./Review.tsx";
 import { legMdotCalc, legPerPsiCalc, gasScfmCalc, type Calc } from "./calc.ts";
 import { PortGlyph, portSides, type PortInfo } from "./ports.tsx";
+import { ZONE_COLORS, partsIn } from "./ZoneNode.tsx";
 
 export type Tab = "add" | "sel" | "calc" | "cold" | "file";
 type Mut = (fn: (b: AppBoard) => void, snap?: boolean | "skip") => void;
@@ -37,13 +38,36 @@ export default function Panel(props: Props) {
       </div>
       <div className="pane">
         {tab === "add" && <Add {...P} />}
-        {tab === "sel" && (props.sel?.t === "part" ? <PartEdit key={props.sel.id + ":" + props.rev} {...P} /> : props.sel?.t === "link" ? <LinkView key={props.sel.id + ":" + props.rev} {...P} /> : <p className="note">Integrated spec sheet: select a part or a line on the board to see its inputs, and the pressures and checks it gets from how it is wired.</p>)}
+        {tab === "sel" && (props.sel?.t === "part" ? <PartEdit key={props.sel.id + ":" + props.rev} {...P} /> : props.sel?.t === "link" ? <LinkView key={props.sel.id + ":" + props.rev} {...P} /> : props.sel?.t === "group" ? <GroupEdit key={props.sel.id + ":" + props.rev} {...P} /> : <p className="note">Integrated spec sheet: select a part or a line on the board to see its inputs, and the pressures and checks it gets from how it is wired.</p>)}
         {tab === "calc" && <HandCalc {...P} />}
         {tab === "cold" && <Cold {...P} />}
         {tab === "file" && <File {...P} />}
       </div>
     </aside>
   );
+}
+
+/** A group box: name, color, the parts inside it. Parts are never deleted with the group. */
+function GroupEdit({ B, sel, mutate, select }: Props) {
+  const g = B.groups?.find((x) => x.id === sel?.id);
+  if (!g) return <p className="note">This group was removed.</p>;
+  const set = (f: (x: NonNullable<typeof g>) => void, snap = false) => mutate((b) => { const x = b.groups?.find((y) => y.id === g.id); if (x) f(x); }, snap);
+  const ins = partsIn(g, B.parts);
+  return <>
+    <div className="card"><h3>Group</h3>
+      <label>Name<input defaultValue={g.name} onChange={(e) => set((x) => { x.name = e.target.value; })} /></label>
+      <div className="swatches" role="radiogroup" aria-label="Color">
+        {Object.entries(ZONE_COLORS).map(([k, [n, c]]) => <button key={k} type="button" role="radio" aria-checked={g.color === k} title={n} aria-label={n}
+          className={"swatch" + (g.color === k ? " on" : "")} style={{ background: c }} onClick={() => set((x) => { x.color = k; }, true)} />)}
+      </div>
+      <p className="note">Drag the name bar on the board to move the group with every part whose icon center sits inside it. Size it with the corner handles; a part you drag in or out joins or leaves the group.</p>
+      <div className="row"><button type="button" className="ghost sm" onClick={() => { mutate((b) => { b.groups = (b.groups ?? []).filter((x) => x.id !== g.id); }, true); select(null); }}>Remove group (parts stay)</button></div>
+    </div>
+    <div className="card"><h3>Parts inside ({ins.length})</h3>
+      {ins.length ? <ul className="glist">{ins.map((p) => <li key={p.id}><button type="button" className="linkish" onClick={() => select({ t: "part", id: p.id })}>{p.name}</button></li>)}</ul>
+        : <p className="note">No parts inside yet. Size the box over the parts you want in this group.</p>}
+    </div>
+  </>;
 }
 
 function Add({ place, status }: Props) {

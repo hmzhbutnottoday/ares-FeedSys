@@ -26,7 +26,10 @@ export interface Board {
   /** Highest static pressure each part sees, from the wiring (overrides the side MEOP). */
   meopPart?: Map<string, number>;
   parts: Part[]; links: Link[];
+  /** Drawn sections: colored boxes on the board; parts whose centers sit inside move with the box. */
+  groups?: Group[];
 }
+export interface Group { id: string; name: string; color: string; x: number; y: number; w: number; h: number }
 export interface Flag { level: Level; msg: string }
 
 export const STANDARDS: Record<string, { name: string; sizes: string[]; genders: Gender[]; seal: string; procedure: string[] }> = {

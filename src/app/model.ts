@@ -7,7 +7,7 @@ import { CATALOG, REVIEW, type CatalogItem } from "./catalog.ts";
 export type Hyd = Record<string, number | string | undefined>;
 export type AppPart = Part & { hyd?: Hyd; review?: Record<string, boolean> };
 export type AppBoard = Omit<Board, "parts"> & { parts: AppPart[]; pBack?: number };
-export type Sel = { t: "part" | "link"; id: string } | null;
+export type Sel = { t: "part" | "link" | "group"; id: string } | null;
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const port = (name: string, std: string, size: string, gender: Gender): Port => ({ id: uid(), name, std, size, gender });
