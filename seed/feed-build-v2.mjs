@@ -46,9 +46,9 @@ P("pig", "", "Pigtail hose, 24 in (PF2-4-24)", "Hose", "press", 300, YS, { ref: 
   notes: "PTFE core, 3,000 psig, 1/4 FNPT both ends. Confirm part number on the bag." },
   [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
 hexn("hex", "press", 450, YS, "row 2a");
-P("x3", "", "N2 4-way cross (5652-04-04-04-04-FG)", "Fitting", "press", 600, YS, { ref: "row 3", material: "carbon", seal: "none", pRating: 6000,
-  url: "https://www.onehydraulics.com/products/5652-04-04-04-04-fg-ohi", hyd: { maker: "OneHydraulics", pn: "5652-04-04-04-04-FG", seller: OH },
-  notes: "Carbon steel, 4x 1/4 FNPT (sheet change of Dec 15: was the -SS stainless part)." },
+P("x3", "", "N2 4-way cross (5652-04-04-04-04-SS)", "Fitting", "press", 600, YS, { ref: "row 3", seal: "none", pRating: 6000,
+  url: "https://www.onehydraulics.com/products/ss-5652-04-04-04-04-ohi", hyd: { maker: "OneHydraulics", pn: "5652-04-04-04-04-SS", price: 29.22, seller: OH },
+  notes: "Stainless, 4x 1/4 FNPT, 6,000 psi. Back to stainless (Claude Jr., Dec 16); the carbon steel -FG swap was dropped." },
   [["Inlet", "npt", "1/4", "female"], ["Outlet to BV-1", "npt", "1/4", "female"], ["Ethanol leg", "npt", "1/4", "female"], ["N2O leg", "npt", "1/4", "female"]]);
 P("bv1", "BV-1", "bleed valve (SBLV-M-4N-V)", "Valve", "press", 750, YS, { ref: "row 6", pRating: 6000, url: "https://www.onehydraulics.com/products/sblv-m-4n-v",
   hyd: { maker: "Superlok", pn: "SBLV-M-4N-V", price: 40, seller: OH, act: "manual" }, notes: "316 SS, 1/4 MNPT, 6,000 psi, top vent to atmosphere, no handle. Bleeds slowly." },
@@ -65,10 +65,10 @@ P("ro1", "RO-1", "orifice 0.040 in (G-40-SS)", "Orifice", "press", 750, Y1, { re
 P("b70a", "", "B-70 adapter, N2O leg", "Adapter", "press", 900, Y1, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
   hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
   [["Inlet", "npt", "1/4", "male"], ["Outlet to R1", "cga580", "580", "female"]]);
-P("r1", "R1", "regulator (SÜA 1C008-0013)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", pRating: 4500, url: "https://www.amazon.com/dp/B07BMFV88D",
-  hyd: { setP: 966, outMax: 1400, need: 29.2, feeds: "ox", maker: "SÜA (Mundaka Technologies)", pn: "1C008-0013", price: 169.99, seller: "Amazon", stages: "1" },
-  notes: "Single-stage piston, CGA-580 in x 1/4 SAE 45° flare out (most likely, per hmz), 4,500 psig in, 0-1,400 psig out. ~966 psig nominal, set every run from TC-O (~916-1,008). Lock-up not measured yet. Test before the Jan 31 return deadline." },
-  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "sae45", "1/4", "male"]]);
+P("r1", "R1", "regulator (JZWELD 0-4,500)", "Regulator", "press", 1050, Y1, { ref: "row 8", material: "brass", pRating: 6000, url: "https://www.amazon.com/dp/B0DTT6KLLV",
+  hyd: { setP: 966, outMax: 4500, need: 29.2, feeds: "ox", maker: "JZWELD", seller: "Amazon", stages: "1" },
+  notes: "hmz's pick (more reviews), replaces the SÜA 1C008-0013. Single-stage piston, brass, CGA-580 inlet rated 6,000 psig, 0-4,500 psig outlet range, 1/4 flare outlet: the listing does not say 45° or 37° (hmz: most likely SAE 45°), confirm with the seller. ~966 psig nominal, set every run from TC-O (~916-1,008), about 21% of the range so the knob is coarse. Lock-up not measured yet." },
+  [["Inlet nut", "cga580", "580", "male"], ["Outlet (flare angle unconfirmed)", "sae45", "1/4", "male"]]);
 P("ad14", "", "R1 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y1, { ref: "est 14", material: "brass", seal: "none", pRating: 1400, tags: ["F1 open issue"],
   hyd: { maker: "Midland", pn: "10441", price: 0, seller: "Zoro (spare from row 9a)" },
   notes: "F1: flare ~1,400 psi limit, open issue. 1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Set RV-1 ~1,200 psig so full-flow relief stays below it (sheet)." },
