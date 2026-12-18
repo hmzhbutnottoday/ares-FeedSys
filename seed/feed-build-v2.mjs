@@ -85,7 +85,7 @@ const pneu = (id, tag, nm, svc, x, y, notes) => P(id, tag, nm, "Valve", svc, x, 
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"], ["Actuator port", "npt", "1/8", "female"]]);
 pneu("pvo", "PV-O", "press valve, NC (SS-43S4-31C + 131SR)", "press", 1650, Y1,
   "Ball valve with pneumatic spring-return actuator, NC, Cv 1.4, 1/4 in, 316 SS, 3,000 psig. Driven by PILOT-A: pilot powered = open; unpowered = spring closes it. Used: solvent flush + dry before N2O.");
-P("cvo", "CV-O", "check valve, 25 psi (SPCV-S-4-25P-S316)", "Check valve", "press", 1800, Y1, { ref: "est 17", pRating: 3000, tags: ["O2 clean"],
+P("cvo", "CV-O", "check valve, 25 psi (SPCV-S-4-25P-S316)", "Check valve", "press", 1800, Y1, { ref: "est 17", url: "https://www.onehydraulics.com/products/spcv-s-4-25p", pRating: 3000, tags: ["O2 clean"],
   hyd: { Cv: 0.47, crack: 25, maker: "Superlok", pn: "SPCV-S-4-25P-S316", price: 46.83, seller: OH },
   notes: "316 SS, 1/4 tube both ends, 25 psi crack, 3,000 psi (OneHydraulics, verified; was the 1 psi SPCV-S-4-1P). Cv 0.47 is from the 1 psi version, not re-checked for this spring. Flow toward the N2O tank. Reverse seat-leak test on N2 before use." },
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
