@@ -231,10 +231,11 @@ P("cvf", "CV-F", "check valve, 1 psi (SPCV-S-4-1P)", "Check valve", "press", 180
   hyd: { Cv: 0.47, crack: 1, maker: "Superlok", pn: "SPCV-S-4-1P", price: 46.83, seller: OH }, notes: "1/4 tube, 1 psi crack, flow toward the ethanol tank." },
   [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
 smc("p53a", "", "PV-F inlet (SMC 4-4N)", "fuel", 1950, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
-P("pvf", "PV-F", "3-way solenoid (Skinner 71315SN2ENM5N0H111C2)", "Valve", "fuel", 2100, Y2, { ref: "est 52", pRating: 250,
-  hyd: { act: "solenoid", normal: "nc", volt: 24, maker: "Skinner", pn: "71315SN2ENM5N0H111C2", price: 98.84, seller: "eBay (new open box)" },
-  notes: "3-way, 24 VDC continuous duty, 1/4 NPT, 250 psi. Powered: supply → tank. Unpowered: supply blocked, tank → exhaust (vents). Exhaust has a muffler (row 13c)." },
-  [["Inlet (P, supply)", "npt", "1/4", "female"], ["Outlet (A, to tank)", "npt", "1/4", "female"], ["Exhaust (vent)", "npt", "1/4", "female"]]);
+P("pvf", "PV-F", "3-way solenoid (Parker 71315SN2ENJ1N0C111C2)", "Valve", "fuel", 2100, Y2, { ref: "est 52", pRating: 250, material: "tbd", seal: "buna", tMin: -18, tMax: 85,
+  url: "https://www.ebay.com/itm/198428591125",
+  hyd: { Cv: 0.062, bore: 0.0469, act: "solenoid", normal: "nc", volt: 24, maker: "Parker", pn: "71315SN2ENJ1N0C111C2 (7000 Series)", price: 39.2, seller: "eBay (used)" },
+  notes: "3-way NC direct acting, 1/4 NPT ports (pressure in, to tank, exhaust with exhaust adapter nut). 24 VDC, 10 W, Class F coil. Max pressure differential 250 psi (DC); the 250 entered as the rating is that MOPD. Cv 0.062 main (3/64 in orifice), exhaust Cv 0.095. NBR seals, stainless body (grade not stated), fluid 0-185 °F. Continuous duty: unconfirmed (bench heat check). Powered: supply → tank. Unpowered: supply blocked, tank → exhaust (vents). Exhaust has a muffler (row 13c). Replaces the Skinner 71315SN2ENM5N0H111C2 (Parker product page, via Claude Jr.)." },
+  [["Inlet (P, supply)", "npt", "1/4", "female"], ["Outlet (A, to tank)", "npt", "1/4", "female"], ["Exhaust (vent, exhaust adapter nut)", "npt", "1/4", "female"]]);
 P("mff", "", "Muffler, PV-F exhaust", "Fitting", "fuel", 2100, Y2 - 150, { ref: "row 13c", material: "brass", hyd: { price: 1, seller: "Amazon (TAILONZ 10-pack)" },
   notes: "1/4 MNPT sintered bronze. Keep clean." }, [["Thread", "npt", "1/4", "male"]]);
 smc("p53b", "", "PV-F outlet (SMC 4-4N)", "fuel", 2250, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
