@@ -66,7 +66,7 @@ export interface Leg {
   service: "ox" | "fuel"; ok: boolean; why?: string;
   tank?: Part; injector?: Part; regulator?: Part;
   pTank?: number; mdot?: number; perPsi?: number; scfm?: number;
-  drops?: { id: string; kind: "part" | "tube"; label: string; dpPsi: number; pIn: number; pOut: number; vFts?: number }[]; skipped?: string[];
+  drops?: { id: string; kind: "part" | "tube"; label: string; dpPsi: number; pIn: number; pOut: number; vFts?: number; comps: Component[] }[]; skipped?: string[];
 }
 
 export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
@@ -115,16 +115,37 @@ export function liquidLeg(b: Board, service: "ox" | "fuel"): Leg {
   // merge bend losses into their tube
   const drops: NonNullable<Leg["drops"]> = [];
   let lastKey = "";
-  for (const d of a.drops) {
+  a.drops.forEach((d, i) => {
     const key = d.label.replace(/:bends$/, "");
     const last = drops[drops.length - 1];
     const g = (pa: number) => pa / PSI - PATM;
-    if (last && lastKey === key) { last.dpPsi += d.dp / PSI; last.pOut = g(d.pOut); continue; }
+    if (last && lastKey === key) { last.dpPsi += d.dp / PSI; last.pOut = g(d.pOut); last.comps.push(comps[i]); return; }
     lastKey = key;
     const [label, kind] = names.get(key) ?? [key, "part"];
-    drops.push({ id: key.replace(/^tube:/, ""), kind, label, dpPsi: d.dp / PSI, pIn: g(d.pIn), pOut: g(d.pOut), vFts: d.velocity !== undefined ? d.velocity / 0.3048 : undefined });
-  }
+    drops.push({ id: key.replace(/^tube:/, ""), kind, label, dpPsi: d.dp / PSI, pIn: g(d.pIn), pOut: g(d.pOut), vFts: d.velocity !== undefined ? d.velocity / 0.3048 : undefined, comps: [comps[i]] });
+  });
   return { ...L, ok: true, pTank, mdot, perPsi: mdot > 0 ? (m2 - mdot) / mdot : 0, scfm: requiredGasScfm(mdot, f.rho, pTank), drops, skipped };
+}
+
+/** Parts downstream of a part: walk away from the pressurant source (by link distance from it). */
+export function downstream(b: Board, id: string): Set<string> {
+  const adj = new Map<string, string[]>();
+  for (const l of b.links) { adj.set(l.a.part, [...(adj.get(l.a.part) ?? []), l.b.part]); adj.set(l.b.part, [...(adj.get(l.b.part) ?? []), l.a.part]); }
+  const dist = new Map<string, number>(), q: string[] = [];
+  for (const p of b.parts) if (p.category === "Tank" && p.service === "press") { dist.set(p.id, 0); q.push(p.id); }
+  while (q.length) { const u = q.shift()!; for (const v of adj.get(u) ?? []) if (!dist.has(v)) { dist.set(v, dist.get(u)! + 1); q.push(v); } }
+  const out = new Set<string>(), st = [id];
+  while (st.length) { const u = st.pop()!; for (const v of adj.get(u) ?? []) if (!out.has(v) && (dist.get(v) ?? Infinity) > (dist.get(u) ?? -1)) { out.add(v); st.push(v); } }
+  return out;
+}
+
+/** Gas flow a regulator must pass (scfm): the entered "need" wins (a design value, e.g. while N2O is solved single-phase), else the solved leg(s). */
+export function gasNeed(p: Part, legs: { ox: Leg; fuel: Leg }): { q?: number; from: "entered" | "leg" | "none" } {
+  const entered = h(p, "need");
+  if (entered) return { q: entered, from: "entered" };
+  const fe = (p as any).hyd?.feeds as string | undefined;
+  const q = fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : fe === "ox" || fe === "fuel" ? legs[fe].scfm : undefined;
+  return q ? { q, from: "leg" } : { from: "none" };
 }
 
 /** Cold-flow flags per part id, plus leg results. */
@@ -150,7 +171,7 @@ export function coldFlow(b: Board) {
       if (lock !== undefined && top && lock > top) add(p.id, { level: "bad", msg: "Lock-up is above the outlet range." });
       if (pFull && p.pRating && p.pRating < pFull) add(p.id, { level: "bad", msg: `Inlet rating ${p.pRating} psig is below the full source pressure ${pFull} psig.` });
       if (!feeds) { add(p.id, { level: "warn", msg: "Set which tank this regulator feeds (ox or fuel) to size it." }); continue; }
-      const q = (feeds === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[feeds as "ox" | "fuel"]?.scfm) || h(p, "need");
+      const q = gasNeed(p, legs).q;
       if (!q) { add(p.id, { level: "warn", msg: `The ${feeds} leg isn't solved yet, so the needed gas flow is unknown. Enter it under "Needed flow".` }); continue; }
       if (pSwap && isFinite(pSwap)) {
         const need = gasCvRequired(q, pSwap + PATM, set + PATM);
@@ -166,9 +187,10 @@ export function coldFlow(b: Board) {
       if (!d) { add(p.id, { level: "warn", msg: "Enter the orifice bore to get its fail-open flow." }); continue; }
       const hi = chokedOrificeScfm(d, pFull + PATM), lo = chokedOrificeScfm(d, (isFinite(pSwap) ? pSwap : pFull) + PATM);
       add(p.id, { level: "ok", msg: `Choked flow ${lo.toFixed(0)} to ${hi.toFixed(0)} scfm between swap and full cylinder.` });
-      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator").map((r) => { const fe = (r as any).hyd?.feeds; return ((fe === "both" ? (legs.ox.scfm ?? 0) + (legs.fuel.scfm ?? 0) : legs[fe as "ox" | "fuel"]?.scfm) || h(r, "need")) ?? 0; }));
+      const down = downstream(b, p.id);
+      const need = Math.max(0, ...b.parts.filter((r) => r.category === "Regulator" && down.has(r.id)).map((r) => gasNeed(r, legs).q ?? 0));
       if (need && lo < need) add(p.id, { level: "bad", msg: `At the swap point it passes only ${lo.toFixed(1)} scfm but the run needs ${need.toFixed(1)}: it will starve the regulator.` });
-      for (const r of b.parts.filter((x) => x.category === "Relief / burst" && x.service === "press")) {
+      for (const r of b.parts.filter((x) => x.category === "Relief / burst" && x.service === "press" && down.has(x.id))) {
         const cap = h(r, "cap");
         if (cap === undefined) add(r.id, { level: "warn", msg: `Enter relief capacity: it must pass the ${hi.toFixed(0)} scfm fail-open flow.` });
         else if (cap < hi) add(r.id, { level: "bad", msg: `Relief capacity ${cap} scfm is below the ${hi.toFixed(0)} scfm fail-open flow through ${p.name}.` });
