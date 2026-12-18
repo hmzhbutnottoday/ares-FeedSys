@@ -214,9 +214,11 @@ P("r2", "R2", "regulator (Smith 30-150-580, 0-150 out, 3,000 in)", "Regulator", 
   hyd: { setP: 98, outMax: 150, feeds: "fuel", maker: "Smith", pn: "30-150-580", price: 64.79, seller: "eBay (used, $39.99 + $24.80 shipping)", stages: "1" },
   notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). Single stage, CGA-580 inlet (0.965-14 NGO male RH), 3,000 psig max in, 0-150 psig delivery (0-200 gauge), neoprene diaphragm, 5/8-18 UNF female RH outlet (Zoro's page for the model, via Claude Jr.). Outlet adapter not picked yet: the port mismatch flag stays until it is. Fallback: RX WELD 0-800 (20220613NR)." },
   [["Inlet nut", "cga580", "580", "male"], ["Outlet", "unf", "5/8-18", "female"]]);
-P("ad9a", "", "R2 outlet adapter, brass (Midland 10441), fallback only (RX WELD)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "none", pRating: 1400, tMin: -54, tMax: 121,
-  hyd: { maker: "Midland", pn: "10441", price: 9.19, seller: "Zoro (pack of 2)" }, notes: "1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Fits only the fallback RX WELD R2; does not fit the Smith 30-150-580 outlet (5/8-18 UNF female). Kept until an adapter is picked." },
-  [["Flare inlet", "sae45", "1/4", "female"], ["Outlet", "npt", "1/4", "male"]]);
+P("aw427", "", "R2 outlet adapter, brass (Western AW-427)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "tbd", pRating: 200,
+  url: "https://store.cyberweld.com/products/western-inert-arc-hose-male-rh-to-1-4-npt-male-torch-adapter-aw-427",
+  hyd: { maker: "Western Enterprises", pn: "AW-427", price: 13.7, seller: "Cyberweld" },
+  notes: "5/8-18 RH male (into the Smith R2 outlet) x 1/4 NPT male, brass, 200 psig. Seal type at the 5/8-18 end not confirmed: leak-check on N2. Replaces the Midland 10441 flare adapter (fits only the RX WELD fallback)." },
+  [["Inlet (5/8-18 RH, into R2)", "unf", "5/8-18", "male"], ["Outlet", "npt", "1/4", "male"]]);
 P("c9b", "", "R2 outlet connector (SFC 4-4N)", "Adapter", "press", 1350, Y2, { ref: "row 9b", hyd: { maker: "Superlok", pn: "SFC 4-4N", price: 10.92, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 FNPT." },
   [["Inlet", "npt", "1/4", "female"], ["Tube outlet", "comp", "1/4", "female"]]);
 const sfbt = (id, nm, x, ref, branch, notes) => P(id, "", nm, "Fitting", "press", x, Y2, { ref, hyd: { maker: "Superlok", pn: "SFBT 4-4N", price: 30.71, seller: OH, lead: 14 }, notes },
@@ -241,7 +243,7 @@ P("mff", "", "Muffler, PV-F exhaust (Speedaire 1A326)", "Fitting", "fuel", 2100,
   notes: "1/4 NPT, nickel-plated steel body, 40 micron sintered bronze element, 300 psi max, 9/16 in hex. On PV-F's exhaust only; PILOT-A/B mufflers stay TAILONZ (row 13c). Keep clean: a clogged muffler slows venting." }, [["Thread", "npt", "1/4", "male"]]);
 smc("p53b", "", "PV-F outlet (SMC 4-4N)", "fuel", 2250, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
 parts.at(-1).ports.reverse();
-L("x3", 2, "ro2", 0); L("ro2", 1, "b70b", 0); L("b70b", 1, "r2", 0); L("r2", 1, "ad9a", 0); L("ad9a", 1, "c9b", 0);
+L("x3", 2, "ro2", 0); L("ro2", 1, "b70b", 0); L("b70b", 1, "r2", 0); L("r2", 1, "aw427", 0); L("aw427", 1, "c9b", 0);
 L("c9b", 1, "t1", 0); L("t1", 2, "rv2", 0); L("t1", 1, "t2", 0); L("t2", 1, "cvf", 0); L("cvf", 1, "p53a", 0);
 L("p53a", 1, "pvf", 0); L("pvf", 2, "mff", 0); L("pvf", 1, "p53b", 0);
 

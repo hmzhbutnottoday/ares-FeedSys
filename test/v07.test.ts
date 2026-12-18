@@ -41,11 +41,10 @@ test("edit history: positions are not logged, ports and tubes are", () => {
   assert.equal(b.parts[1].ports[1].size, "1/4");
 });
 
-test("v2 board: wired, only the open R2 outlet adapter is red, both legs solve", () => {
+test("v2 board: wired, no red flags, both legs solve", () => {
   const B = board(), C = runChecks(B);
   const bad = [...C.parts.values(), ...[...C.links.values()].map((x) => x.flags)].flat().filter((f) => f.level === "bad");
-  // R2 (Smith 30-150-580) has a 5/8-18 UNF outlet and no adapter picked yet: the user wants this flag kept until one is
-  assert.deepEqual(bad.map((f) => f.msg), ["UNF straight thread does not mate with SAE 45° flare. Use an adapter between the two standards."]);
+  assert.deepEqual(bad.map((f) => f.msg), []);
   assert.equal(B.parts.length, 100);
   assert.ok(C.cold!.legs.ox.ok && C.cold!.legs.fuel.ok);
 });
