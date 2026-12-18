@@ -257,9 +257,10 @@ P("rv4", "RV-4", "tank relief 150 psig (SA25-1A150)", "Relief / burst", "fuel", 
 P("ptf1", "PT-F1", "ethanol tank PT, 0-300 psi", "Sensor", "fuel", XE, Y2 - 170, { ref: "est 60", hyd: { range: 300, out: "v45", price: 24.95, seller: "eBay" },
   notes: "316 SS, 1/4 NPT, 5 V." }, [["Port", "npt", "1/4", "male"]]);
 hexn("h56a", "fuel", XE, Y2 + 150, "est 56");
-P("eth", "", "Ethanol run tank, 300 cc (6L-SC18-DN4-300-DOT)", "Tank", "fuel", XE, Y2 + 320, { ref: "est 54", seal: "none", pRating: 1800,
-  hyd: { vol: 0.3, maker: "FITOK", pn: "6L-SC18-DN4-300-DOT", price: 109.02, seller: "eBay (used)", spec: "DOT special permit, 1,800 psi" },
-  notes: "Ethanol tank ~93-100 psig. 1/4 FNPT both ends. DOT special permit 1,800 psi (not 3A): fine for 150 psig. N2-test on arrival. (Don't use the old 406 psi number: under review.)" },
+P("eth", "T-2", "ethanol run tank, 500 cc (Swagelok 304L-HDF4-500)", "Tank", "fuel", XE, Y2 + 320, { ref: "est 54", material: "ss304", seal: "none", pRating: 1800, tMin: -54, tMax: 427,
+  url: "https://www.ebay.com/itm/940154474929",
+  hyd: { vol: 0.5, maker: "Swagelok", pn: "304L-HDF4-500", price: 114.06, seller: "eBay (used / new open box, $97.50 + $16.56 ship, no returns)", spec: "DOT-3E, 1,800 psig" },
+  notes: "hmz's pick (Dec 18). Double-ended DOT-3E sample cylinder, 500 cc (master sheet said 300 cc), 1,800 psig, 304L SS, -65 to 800 °F, 1/4 FNPT top and bottom. Spec: https://products.swagelok.com/en/c/double-ended-cylinders/p/304L-HDF4-500. Ethanol tank ~93-100 psig. Backups (not on the board): the original FITOK 6L-SC18-DN4-300-DOT listing; Whitey 304L-HDF4-500 eBay 187153119169; Swagelok 316L-HDF4-500 eBay 860095211646. N2-test on arrival." },
   [["Top (press in)", "npt", "1/4", "female"], ["Bottom (liquid out)", "npt", "1/4", "female"]]);
 P("lcf", "LC-F", "load cell, S-type + HX711", "Sensor", "fuel", XE - 170, Y2 + 330, { ref: "est 55", hyd: { kind: "W", price: 23.8, seller: "Amazon" },
   notes: "Under the ethanol tank, 10-20 kg." }, []);
