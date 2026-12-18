@@ -2,6 +2,7 @@
 // Source of truth: the build sheet, "Parts" tab (row N) and "Estimate Nov 17" tab (est N).
 // Only what the spec lists is drawn. Blank values = not on the sheet; "tbd" = marked TBD in the spec.
 // Usage: node seed/feed-build-v2.mjs > seed/feed-build-2026-12-16.json
+import { ROW, EST } from "./sheet-links.mjs";
 const parts = [], links = [];
 let n = 0;
 /** id, tag, name, family, service, x, y, options, ports [name, std, size, gender] */
@@ -323,5 +324,13 @@ P("n2ocyl", "", "N2O supply cylinder, 20 lb siphon (removable)", "Tank", "ox", X
   [["Valve outlet", "cga326", "326", "female"]]);
 L("cga326", 1, "n2ocyl", 0);
 
+// fill each part's product link from its sheet row, unless the part carries its own (a newer pick than the sheet)
+// CV-O is now the 25 psi version, which the sheet's est 17 link (1 psi) is not
+const NEWER = new Set(["cvo"]);
+for (const p of parts) {
+  if (NEWER.has(p.id)) continue;
+  const m = /^(rows?|est)\s+([\w-]+)/.exec(p.hyd.ref ?? "");
+  if (!p.url && m) p.url = (m[1] === "est" ? EST : ROW)[m[2]] ?? "";
+}
 const board = { name: "Ares RDRE feed system, $4k build (2026-12-16)", ox: "n2o", fuel: "ethanol", press: "gn2", meop: 1000, sf: 1.5, pBack: 0, parts, links };
 process.stdout.write(JSON.stringify(board));
