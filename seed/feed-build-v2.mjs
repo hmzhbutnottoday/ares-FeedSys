@@ -209,12 +209,12 @@ P("ro2", "RO-2", "orifice 0.016 in (G-16-SS)", "Orifice", "press", 750, Y2, { re
 P("b70b", "", "B-70 adapter, ethanol leg", "Adapter", "press", 900, Y2, { ref: "row 7", material: "brass", seal: "none", pRating: 3000,
   hyd: { maker: "Western Enterprises", pn: "B-70", price: 16.64, seller: "PartsSource" }, notes: "CGA-580 female RH x 1/4 MNPT, brass, 3,000 psig." },
   [["Inlet", "npt", "1/4", "male"], ["Outlet to R2", "cga580", "580", "female"]]);
-P("r2", "R2", "regulator (RX WELD 0-800, 20220613NR)", "Regulator", "press", 1050, Y2, { ref: "row 9", material: "tbd", pRating: 4000, url: "https://www.amazon.com/dp/B0B3XKBN74",
-  hyd: { setP: 98, outMax: 650, feeds: "fuel", maker: "RX WELD", pn: "20220613NR (0-800 version)", seller: "Amazon", stages: "1" },
-  notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). CGA-580 in x 1/4 SAE male flare out, 4,000 psig in, 0-650 psig delivered. Built-in self re-seating relief, but the maker says it does not protect the downstream system, so RV-2 stays. Reported creep: 30 min lock-up test before Jan 31." },
-  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "sae45", "1/4", "male"]]);
-P("ad9a", "", "R2 outlet adapter, brass (Midland 10441)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "none", pRating: 1400, tMin: -54, tMax: 121,
-  hyd: { maker: "Midland", pn: "10441", price: 9.19, seller: "Zoro (pack of 2)" }, notes: "1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Fine on this leg (150 psig max)." },
+P("r2", "R2", "regulator (Smith 30-150-580, 0-150 out, 3,000 in)", "Regulator", "press", 1050, Y2, { ref: "row 9", material: "tbd", pRating: 3000, url: "https://www.ebay.com/itm/286676999328",
+  hyd: { setP: 98, outMax: 150, feeds: "fuel", maker: "Smith", pn: "30-150-580", price: 64.79, seller: "eBay (used, $39.99 + $24.80 shipping)", stages: "1" },
+  notes: "Set ~95-101 psig, keep at or below 115 (125 psi pilots). Single stage, CGA-580 inlet (0.965-14 NGO male RH), 3,000 psig max in, 0-150 psig delivery (0-200 gauge), neoprene diaphragm, 5/8-18 UNF female RH outlet (Zoro's page for the model, via Claude Jr.). Outlet adapter not picked yet: the port mismatch flag stays until it is. Fallback: RX WELD 0-800 (20220613NR)." },
+  [["Inlet nut", "cga580", "580", "male"], ["Outlet", "unf", "5/8-18", "female"]]);
+P("ad9a", "", "R2 outlet adapter, brass (Midland 10441), fallback only (RX WELD)", "Adapter", "press", 1200, Y2, { ref: "row 9a", material: "brass", seal: "none", pRating: 1400, tMin: -54, tMax: 121,
+  hyd: { maker: "Midland", pn: "10441", price: 9.19, seller: "Zoro (pack of 2)" }, notes: "1/4 SAE 45° female flare x 1/4 MNPT, brass, 1,400 psi. Fits only the fallback RX WELD R2; does not fit the Smith 30-150-580 outlet (5/8-18 UNF female). Kept until an adapter is picked." },
   [["Flare inlet", "sae45", "1/4", "female"], ["Outlet", "npt", "1/4", "male"]]);
 P("c9b", "", "R2 outlet connector (SFC 4-4N)", "Adapter", "press", 1350, Y2, { ref: "row 9b", hyd: { maker: "Superlok", pn: "SFC 4-4N", price: 10.92, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 FNPT." },
   [["Inlet", "npt", "1/4", "female"], ["Tube outlet", "comp", "1/4", "female"]]);

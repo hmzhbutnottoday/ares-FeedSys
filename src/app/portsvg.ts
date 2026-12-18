@@ -25,5 +25,7 @@ export const PORT_SVG: Record<string, string> = {
   push: `<path d="M1 10.5h11M1 13.5h11"/><path d="M12 6h9v12h-9z"/><path d="M12 8l3 2.5M12 16l3-2.5"/><path d="M5 8.5l2 3.5-2 3.5" stroke-width="1.2"/>${lbl("PUSH")}`,
   // two tube ends butt welded: the filled bead is the weld
   weld: `<path d="M1 9h9v6H1M23 9h-9v6h9"/><path d="M12 6.5l2 5.5-2 5.5-2-5.5z" fill="currentColor"/>${lbl("WELD")}`,
+  // plain straight thread: no seal of its own, it seats on the mating fitting
+  unf: `<path d="M2 7.5h6v9H2z"/><path d="M8 8h13v8H8z"/>${thin("M11 8v8M14 8v8M17 8v8M20 8v8")}${lbl("UNF")}`,
   tbd: `<circle cx="12" cy="10" r="7" stroke-dasharray="3 2.2"/><text x="12" y="13.6" font-size="10" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Inter,Arial,sans-serif">?</text>${lbl("TBD")}`,
 };
