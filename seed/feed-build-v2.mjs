@@ -235,9 +235,10 @@ P("pvf", "PV-F", "3-way solenoid (Parker 71315SN2ENJ1N0C111C2)", "Valve", "fuel"
   url: "https://www.ebay.com/itm/198428591125",
   hyd: { Cv: 0.062, bore: 0.0469, act: "solenoid", normal: "nc", volt: 24, maker: "Parker", pn: "71315SN2ENJ1N0C111C2 (7000 Series)", price: 39.2, seller: "eBay (used)" },
   notes: "3-way NC direct acting, 1/4 NPT ports (pressure in, to tank, exhaust with exhaust adapter nut). 24 VDC, 10 W, Class F coil. Max pressure differential 250 psi (DC); the 250 entered as the rating is that MOPD. Cv 0.062 main (3/64 in orifice), exhaust Cv 0.095. NBR seals, stainless body (grade not stated), fluid 0-185 °F. Continuous duty: unconfirmed (bench heat check). Powered: supply → tank. Unpowered: supply blocked, tank → exhaust (vents). Exhaust has a muffler (row 13c). Replaces the Skinner 71315SN2ENM5N0H111C2 (Parker product page, via Claude Jr.)." },
-  [["Inlet (P, supply)", "npt", "1/4", "female"], ["Outlet (A, to tank)", "npt", "1/4", "female"], ["Exhaust (vent, exhaust adapter nut)", "npt", "1/4", "female"]]);
-P("mff", "", "Muffler, PV-F exhaust", "Fitting", "fuel", 2100, Y2 - 150, { ref: "row 13c", material: "brass", hyd: { price: 1, seller: "Amazon (TAILONZ 10-pack)" },
-  notes: "1/4 MNPT sintered bronze. Keep clean." }, [["Thread", "npt", "1/4", "male"]]);
+  [["Inlet (P, supply)", "npt", "1/4", "female"], ["Outlet (A, to tank)", "npt", "1/4", "female"], ["Exhaust (vent, exhaust adapter nut: thread to confirm)", "tbd", "1/4", "female"]]);
+P("mff", "", "Muffler, PV-F exhaust (Speedaire 1A326)", "Fitting", "fuel", 2100, Y2 - 150, { ref: "copy row 38", material: "carbon", pRating: 300,
+  hyd: { maker: "Speedaire", pn: "1A326", price: 4.18, seller: "Zoro (pack of 2)" },
+  notes: "1/4 NPT, nickel-plated steel body, 40 micron sintered bronze element, 300 psi max, 9/16 in hex. On PV-F's exhaust only; PILOT-A/B mufflers stay TAILONZ (row 13c). Keep clean: a clogged muffler slows venting." }, [["Thread", "npt", "1/4", "male"]]);
 smc("p53b", "", "PV-F outlet (SMC 4-4N)", "fuel", 2250, Y2, "est 53", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
 parts.at(-1).ports.reverse();
 L("x3", 2, "ro2", 0); L("ro2", 1, "b70b", 0); L("b70b", 1, "r2", 0); L("r2", 1, "ad9a", 0); L("ad9a", 1, "c9b", 0);
