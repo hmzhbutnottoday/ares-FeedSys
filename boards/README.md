@@ -13,6 +13,9 @@ Saved feed-system boards, one JSON per version. Load any of them in the board ap
 
 | File | Parts / lines | What it is | Source |
 | --- | --- | --- | --- |
+| 2026-12-18_feed-build-v2_saved-0551utc.json | 100 / 99 | Snapshot of the live board as saved 2026-12-18 05:51 UTC (db boards/main v196), saved on hmz's request: 9 groups, Harris R1, Smith R2 + AW-427, Parker PV-F, all sheet links. | Live board db boards/main v196 |
+| 2026-12-18_feed-build-v2_user-before-r2-smith.json | 100 / 99 | The user's saved board before R2 became the Smith 30-150-580 (5/8-18 UNF outlet, adapter not picked; row 9a marked fallback only). | Live board db boards/main v146 |
+| 2026-12-17_feed-build-v2_user-before-cvo-restore.json | 99 / 97 | The user's saved board at 02:55 UTC, with CV-O deleted, just before CV-O (25 psi) was put back and R1 set to ~991. | Live board db boards/main v126 |
 | 2026-12-17_feed-build-v2_grouped.json | 100 / 99 | The user's saved board with 9 groups (N2 supply, N2O pressurant, N2O run tank, N2O fill, N2O post-tank, ethanol pressurant, ethanol run tank, ethanol post-tank, valve gas); sections moved as blocks so no box overlaps, injectors moved to the end of each liquid line. | Live board db boards/main v118 |
 | 2026-12-17_feed-build-v2_user-before-groups.json | 100 / 99 | The user's saved board just before the groups were added. | Also in db boards/backup-before-groups-2026-12-17 |
 | 2026-12-17_feed-build-v2_r1-harris-8700.json | 100 / 99 | Latest, on the live board. R1 = Harris 8700 (0-2,500 out, 3,000 in, 1/4 FNPT out, Cv 0.08, used eBay $224.96) with one SMC 4-4N-S316 into the RV-1 tee (flare adapter, SFC and F1 tag gone). Includes the COLIBYOU kit, RX WELD 0-800 R2 and stainless row 3 cross. | Repo 46ca2ec, PR 6. Board version 1797473136-f182. |
