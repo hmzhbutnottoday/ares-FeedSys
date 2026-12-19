@@ -13,6 +13,7 @@ Saved feed-system boards, one JSON per version. Load any of them in the board ap
 
 | File | Parts / lines | What it is | Source |
 | --- | --- | --- | --- |
+| 2026-12-19_feed-build-v2_user-before-rv3-superlok.json | 101 / 100 | The user's saved board before RV-3 became the Superlok SRVH-MF-4N-S316 + purple spring, set 1,150 psig (was Generant HPRV-250B-V-1150; RV-5 stays Generant). | Live board db boards/main v261 |
 | 2026-12-19_feed-build-v2_user-before-filter-close-couple.json | 102 / 101 | The user's saved board before the ethanol filter outlet was close-coupled to MV-F with a Superlok IHN-4N hex nipple (outlet SMC 4-4N and MV-F inlet SMC 4-4N m69a removed). | Live board db boards/main v243 |
 | 2026-12-19_feed-build-v2_user-before-ethanol-filter.json | 100 / 99 | The user's saved board before the ethanol filter became McMaster 9800K51 40 µm (FKM) with two SMC 4-4N adapters (was Swagelok SS-4F-7). | Live board db boards/main v241 |
 | 2026-12-18_feed-build-v2_saved-0551utc.json | 100 / 99 | Snapshot of the live board as saved 2026-12-18 05:51 UTC (db boards/main v196), saved on hmz's request: 9 groups, Harris R1, Smith R2 + AW-427, Parker PV-F, all sheet links. | Live board db boards/main v196 |

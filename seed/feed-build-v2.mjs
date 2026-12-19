@@ -96,9 +96,10 @@ L("x1", 1, "t16", 0); L("t16", 2, "rv1", 0); L("t16", 1, "pvo", 0); L("pvo", 1, 
 const XT = 2400;
 smc("i25", "", "Pressurant inlet (SMC 4-4N)", "ox", 1950, Y1, "est 25", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
 cross("x22", "Tank-top cross (5652, N2O)", "ox", 2100, Y1, "est 22", ["Inlet (pressurant)", "Outlet to tank tee", "RV-3", "BD-1"]);
-P("rv3", "RV-3", "tank relief 1,150 psig (HPRV-250B-V-1150)", "Relief / burst", "ox", 2100, Y1 + 150, { ref: "est 26", material: "brass", seal: "viton",
-  hyd: { setP: 1150, maker: "Generant", pn: "HPRV-250B-V-1150", price: 77, seller: "Global Test Supply", lead: 63, proof: 3700 },
-  notes: "Set 1,150 psig ±5%, vents to atmosphere. Brass, Viton, Krytox, proof 3,700 psig. 8-9 week lead: order first week of Dec. O2-clean in-house." },
+P("rv3", "RV-3", "tank relief 1,150 psig (SRVH-MF-4N-S316)", "Relief / burst", "ox", 2100, Y1 + 150, { ref: "est 26", seal: "fkm", pRating: 6000,
+  url: "https://www.onehydraulics.com/products/srvhmf-4n",
+  hyd: { setP: 1150, maker: "Superlok", pn: "SRVH-MF-4N-S316 + SRVH-KIT-P spring", price: 163.49, seller: OH },
+  notes: "1/4 MNPT in x 1/4 FNPT out (vents to atmosphere), 316 SS, Viton O-rings, orifice 4.8 mm, 6,000 psig max. Purple spring SRVH-KIT-P (750-1,500 psig), set 1,150 psig on the bench. $152.99 valve + $10.50 spring. Leak-tight % and reseat pressure not published: bench-test. Strip the factory lube, O2-clean, relube with Krytox. Backup: used Swagelok SS-4R3A (purple spring), https://www.ebay.com/itm/880217140250. Replaces Generant HPRV-250B-V-1150 (RV-5 stays Generant)." },
   [["Inlet", "npt", "1/4", "male"]]);
 P("bd1", "BD-1", "burst disc tee ~1,800 psi (Restek 26318)", "Relief / burst", "ox", 2100, Y1 - 150, { ref: "est 27",
   hyd: { setP: 1800, maker: "Restek", pn: "26318", price: 55.97, seller: "eBay (new)" },
@@ -150,7 +151,7 @@ P("fvo", "FV-O", "fill valve, manual (SBV120H2-F-4N)", "Valve", "ox", XT - 150, 
 hexn("h33c", "ox", XT - 300, YB + 250, "est 33");
 cross("x34b", "Fill cross (5652)", "ox", XT - 450, YB + 250, "est 34", ["Inlet (from FV-O)", "Outlet to fill hose", "RV-5", "Fill bleed"]);
 P("rv5", "RV-5", "fill-hose relief 1,150 psig (HPRV-250B-V-1150)", "Relief / burst", "ox", XT - 450, YB + 400, { ref: "est 39", material: "brass", seal: "viton",
-  hyd: { setP: 1150, maker: "Generant", pn: "HPRV-250B-V-1150", price: 77, seller: "Global Test Supply" }, notes: "Same as RV-3. Thermal relief for the trapped fill hose, vents to atmosphere." },
+  hyd: { setP: 1150, maker: "Generant", pn: "HPRV-250B-V-1150", price: 77, seller: "Global Test Supply" }, notes: "Set 1,150 psig ±5%. Brass, Viton, Krytox, proof 3,700 psig. Thermal relief for the trapped fill hose, vents to atmosphere. (RV-3 is now a Superlok SRVH; this one stays Generant.)" },
   [["Inlet", "npt", "1/4", "male"]]);
 P("fbv", "", "Fill bleed valve (SBLV-M-4N-V)", "Valve", "ox", XT - 450, YB + 100, { ref: "est 40", pRating: 6000, hyd: { act: "manual", maker: "Superlok", pn: "SBLV-M-4N-V", price: 40, seller: OH },
   notes: "Vent the hose to atmosphere before disconnecting." }, [["Inlet", "npt", "1/4", "male"]]);
