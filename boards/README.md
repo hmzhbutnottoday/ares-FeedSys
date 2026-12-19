@@ -13,6 +13,7 @@ Saved feed-system boards, one JSON per version. Load any of them in the board ap
 
 | File | Parts / lines | What it is | Source |
 | --- | --- | --- | --- |
+| 2026-12-19_feed-build-v2_user-before-ethanol-filter.json | 100 / 99 | The user's saved board before the ethanol filter became McMaster 9800K51 40 µm (FKM) with two SMC 4-4N adapters (was Swagelok SS-4F-7). | Live board db boards/main v241 |
 | 2026-12-18_feed-build-v2_saved-0551utc.json | 100 / 99 | Snapshot of the live board as saved 2026-12-18 05:51 UTC (db boards/main v196), saved on hmz's request: 9 groups, Harris R1, Smith R2 + AW-427, Parker PV-F, all sheet links. | Live board db boards/main v196 |
 | 2026-12-18_feed-build-v2_user-before-r2-smith.json | 100 / 99 | The user's saved board before R2 became the Smith 30-150-580 (5/8-18 UNF outlet, adapter not picked; row 9a marked fallback only). | Live board db boards/main v146 |
 | 2026-12-17_feed-build-v2_user-before-cvo-restore.json | 99 / 97 | The user's saved board at 02:55 UTC, with CV-O deleted, just before CV-O (25 psi) was put back and R1 set to ~991. | Live board db boards/main v126 |

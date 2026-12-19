@@ -279,9 +279,11 @@ P("cap64", "", "Fill-port cap (SC-4)", "Fitting", "fuel", XE - 450, YL + 250, { 
   [["Cap", "comp", "1/4", "tube"]]);
 smc("o62", "", "Liquid outlet (SMC 4-4N)", "fuel", XE + 150, YL, "est 62", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
 parts.at(-1).ports.reverse();
-P("ff", "", "Ethanol filter, 90 µm (SS-4F-7 + SS-4F-K4-90)", "Filter", "fuel", XE + 300, YL, { ref: "est 65, 66", hyd: { micron: 90, maker: "Swagelok", pn: "SS-4F-7 + SS-4F-K4-90", price: 58.84, seller: "eBay" },
-  notes: "1/4 tube ends, 316 SS. Swap the 7 µm element for the 90 µm one. ~1.8 psi at 29 g/s (sheet)." },
-  [["Inlet", "comp", "1/4", "female"], ["Outlet", "comp", "1/4", "female"]]);
+P("ff", "", "Ethanol filter, 40 µm (McMaster 9800K51)", "Filter", "fuel", XE + 300, YL, { ref: "est 65, 66", material: "tbd", seal: "fkm", pRating: 3000, tMin: 2, tMax: 93,
+  url: "https://www.mcmaster.com/9800K51-9800K512/",
+  hyd: { micron: 40, maker: "McMaster-Carr", pn: "9800K51 (40 µm option, Arrow 9052 size)", price: 26.09, seller: "McMaster-Carr (new)" },
+  notes: "Inline filter, 1/4 FNPT both ends, sintered bronze 40 µm element, anodized aluminum housing, FKM gasket + FKM element O-rings, 3,000 psi, maker temp 35-200 °F, 12 gpm max, 1-1/2 hex x 3-1/4 in. Ethanol (fuel) service only: not O2-clean, never N2O. Pressure drop not published: measure on water. Ask the maker whether the spring-held element can bypass. Spare element McMaster 9800K11 ($10.59). Replaces the Swagelok SS-4F-7 + SS-4F-K4-90." },
+  [["Inlet", "npt", "1/4", "female"], ["Outlet", "npt", "1/4", "female"]]);
 smc("m69a", "", "MV-F inlet (SMC 4-4N)", "fuel", XE + 450, YL, "est 69", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 } });
 P("mvf", "MV-F", "main ethanol valve, NC solenoid (S301GF16V3BC9)", "Valve", "fuel", XE + 600, YL, { ref: "est 68", pRating: 200, seal: "viton",
   hyd: { Cv: 0.21, act: "solenoid", normal: "nc", volt: 24, maker: "GC Valves", pn: "S301GF16V3BC9", price: 96.89, seller: "Zoro" },
@@ -296,7 +298,7 @@ P("ptf2", "PT-F2", "ethanol manifold PT, 0-300 psi", "Sensor", "fuel", XE + 900,
 smc("o72", "", "Injector ethanol inlet (SMC 4-4N)", "fuel", XE + 1050, YL, "est 72", "1/4", "1/4", { hyd: { pn: "SMC 4-4N", price: 7.16 }, notes: "ASSUMED 1/4 NPT injector port (TBD)." });
 L("p53b", 1, "i58", 0); L("i58", 1, "x57", 0); L("x57", 1, "rv4", 0); L("x57", 3, "ptf1", 0); L("x57", 2, "h56a", 0); L("h56a", 1, "eth", 0);
 L("eth", 1, "h56b", 0); L("h56b", 1, "t61", 0); L("t61", 2, "h56c", 0); L("h56c", 1, "fvf", 0); L("fvf", 1, "f62", 0); L("f62", 1, "cap64", 0);
-L("t61", 1, "o62", 0); L("o62", 1, "ff", 0); L("ff", 1, "m69a", 0); L("m69a", 1, "mvf", 0); L("mvf", 1, "m69b", 0); L("m69b", 1, "t70", 0);
+L("t61", 1, "o62", 0);  L("m69a", 1, "mvf", 0); L("mvf", 1, "m69b", 0); L("m69b", 1, "t70", 0);
 L("t70", 2, "ptf2", 0); L("t70", 1, "o72", 0); L("o72", 1, "injf", 0);
 
 // ======================= 7. VALVE GAS (dashed nylon) =======================
@@ -328,6 +330,12 @@ P("n2ocyl", "", "N2O supply cylinder, 20 lb siphon (removable)", "Tank", "ox", X
   hyd: { price: 250, seller: "Arc3 / Airgas (estimate)" }, notes: "Industrial/USP N2O, CGA-326, no SO2. Removable: connected only to fill the run tank." },
   [["Valve outlet", "cga326", "326", "female"]]);
 L("cga326", 1, "n2ocyl", 0);
+// ethanol filter adapters (2026-12-19): added last so earlier port ids don't shift
+P("ffi", "", "Ethanol filter inlet (SMC 4-4N)", "Adapter", "fuel", XE + 225, YL + 110, { ref: "est 65, 66", url: "https://www.onehydraulics.com/products/smc-4-4n",
+  hyd: { maker: "Superlok", pn: "SMC 4-4N", price: 7.16, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 MNPT into the filter." }, [["Tube", "comp", "1/4", "female"], ["Thread", "npt", "1/4", "male"]]);
+P("ffo", "", "Ethanol filter outlet (SMC 4-4N)", "Adapter", "fuel", XE + 375, YL + 110, { ref: "est 65, 66", url: "https://www.onehydraulics.com/products/smc-4-4n",
+  hyd: { maker: "Superlok", pn: "SMC 4-4N", price: 7.16, seller: OH }, notes: "316 SS, 1/4 MNPT out of the filter x 1/4 tube." }, [["Tube", "comp", "1/4", "female"], ["Thread", "npt", "1/4", "male"]]);
+L("o62", 1, "ffi", 0); L("ffi", 1, "ff", 0); L("ff", 1, "ffo", 1); L("ffo", 0, "m69a", 0);
 
 // fill each part's product link from its sheet row, unless the part carries its own (a newer pick than the sheet)
 // CV-O is now the 25 psi version, which the sheet's est 17 link (1 psi) is not
