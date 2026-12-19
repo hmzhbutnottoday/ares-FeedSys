@@ -4,7 +4,7 @@
 // Usage: node seed/feed-build-v2.mjs > seed/feed-build-2026-12-16.json
 import { ROW, EST } from "./sheet-links.mjs";
 const parts = [], links = [];
-let n = 0;
+let n = 0, ln = 0; // port and link counters (a counter, not links.length, so ids stay unique after a splice)
 /** id, tag, name, family, service, x, y, options, ports [name, std, size, gender] */
 const P = (id, tag, name, category, service, x, y, o = {}, ports = []) => {
   parts.push({ id, name: tag ? `${tag} ${name}` : name, category, service, x, y, tags: o.tags ?? [], url: o.url ?? "", material: o.material ?? "ss316", seal: o.seal ?? "tbd",
@@ -21,7 +21,7 @@ const L = (a, ai, b, bi, tube) => {
     const svc = parts.find((q) => q.id === b).service;
     tube = A.std === "push" ? { od: 0.25, material: "nylon" } : { ...TUBE[svc === "none" ? "press" : svc], od: Number(eval(A.size)) || 0.25 };
   }
-  links.push({ id: `L${links.length + 1}`, a: { part: a, port: A.id }, b: { part: b, port: B.id }, ...(tube ? { tube } : {}) });
+  links.push({ id: `L${++ln}`, a: { part: a, port: A.id }, b: { part: b, port: B.id }, ...(tube ? { tube } : {}) });
 };
 const OH = "OneHydraulics";
 // common Superlok shapes
@@ -333,9 +333,15 @@ L("cga326", 1, "n2ocyl", 0);
 // ethanol filter adapters (2026-12-19): added last so earlier port ids don't shift
 P("ffi", "", "Ethanol filter inlet (SMC 4-4N)", "Adapter", "fuel", XE + 225, YL + 110, { ref: "est 65, 66", url: "https://www.onehydraulics.com/products/smc-4-4n",
   hyd: { maker: "Superlok", pn: "SMC 4-4N", price: 7.16, seller: OH }, notes: "316 SS, 1/4 tube x 1/4 MNPT into the filter." }, [["Tube", "comp", "1/4", "female"], ["Thread", "npt", "1/4", "male"]]);
-P("ffo", "", "Ethanol filter outlet (SMC 4-4N)", "Adapter", "fuel", XE + 375, YL + 110, { ref: "est 65, 66", url: "https://www.onehydraulics.com/products/smc-4-4n",
-  hyd: { maker: "Superlok", pn: "SMC 4-4N", price: 7.16, seller: OH }, notes: "316 SS, 1/4 MNPT out of the filter x 1/4 tube." }, [["Tube", "comp", "1/4", "female"], ["Thread", "npt", "1/4", "male"]]);
-L("o62", 1, "ffi", 0); L("ffi", 1, "ff", 0); L("ff", 1, "ffo", 1); L("ffo", 0, "m69a", 0);
+// 2026-12-19: filter outlet close-coupled to MV-F with a hex nipple (takes the old outlet adapter's port ids); MV-F inlet adapter m69a removed below
+hexn("ffn", "fuel", XE + 450, YL, "est 66, 69", "Filter-to-MV-F hex nipple (IHN-4N)");
+parts.at(-1).notes += " Thread into MV-F first to set the coil orientation, then spin the filter on.";
+L("o62", 1, "ffi", 0); L("ffi", 1, "ff", 0); L("ff", 1, "ffn", 0);
+{ // drop MV-F's inlet adapter and its link, then connect the nipple straight into MV-F
+  parts.splice(parts.findIndex((q) => q.id === "m69a"), 1);
+  links.splice(links.findIndex((l) => l.a.part === "m69a" || l.b.part === "m69a"), 1);
+}
+L("ffn", 1, "mvf", 0);
 
 // fill each part's product link from its sheet row, unless the part carries its own (a newer pick than the sheet)
 // CV-O is now the 25 psi version, which the sheet's est 17 link (1 psi) is not
